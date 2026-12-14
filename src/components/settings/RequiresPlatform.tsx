@@ -21,6 +21,7 @@ import { runInOrganization } from "@/lib/tenancy/scope";
  */
 export async function RequiresPlatform({
   platform,
+  or,
   children,
   fallback,
   settingsHref,
@@ -28,6 +29,8 @@ export async function RequiresPlatform({
   className,
 }: {
   platform: PlatformKey;
+  /** Another integration that serves the same feature (email runs on Google or Unipile); either one unlocks it. */
+  or?: PlatformKey;
   settingsHref?: string;
   guideHref?: string;
   children: ReactNode;
@@ -37,7 +40,10 @@ export async function RequiresPlatform({
   className?: string;
 }) {
   const ctx = await requirePageOrgContext();
-  const connected = await runInOrganization(ctx.organizationId, () => isPlatformConnected(platform));
+  const connected = await runInOrganization(
+    ctx.organizationId,
+    async () => (await isPlatformConnected(platform)) || (or ? await isPlatformConnected(or) : false),
+  );
   if (connected) return <>{children}</>;
   if (fallback !== undefined) return <>{fallback}</>;
   const prompt = <PlatformConnectPrompt platform={platform} settingsHref={settingsHref} guideHref={guideHref} />;

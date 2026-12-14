@@ -2841,6 +2841,8 @@ CREATE TABLE public.outreach_mailboxes (
     signature_html text,
     created_at timestamp with time zone DEFAULT now(),
     updated_at timestamp with time zone DEFAULT now(),
+    provider text DEFAULT 'google'::text NOT NULL,
+    unipile_account_id text,
     working_hours jsonb DEFAULT '{"days": {"friday": {"to": "18:00", "from": "09:00", "enabled": true}, "monday": {"to": "18:00", "from": "09:00", "enabled": true}, "sunday": {"to": "18:00", "from": "09:00", "enabled": false}, "tuesday": {"to": "18:00", "from": "09:00", "enabled": true}, "saturday": {"to": "18:00", "from": "09:00", "enabled": false}, "thursday": {"to": "18:00", "from": "09:00", "enabled": true}, "wednesday": {"to": "18:00", "from": "09:00", "enabled": true}}, "timezone": "America/New_York"}'::jsonb NOT NULL,
     organization_id uuid NOT NULL
 );
@@ -4065,6 +4067,8 @@ ALTER TABLE ONLY public.outreach_mailbox_queue
 
 ALTER TABLE ONLY public.outreach_mailboxes
     ADD CONSTRAINT outreach_mailboxes_email_address_key UNIQUE (email_address);
+
+CREATE UNIQUE INDEX outreach_mailboxes_unipile_account_uq ON public.outreach_mailboxes USING btree (unipile_account_id);
 
 --
 -- Name: outreach_mailboxes outreach_mailboxes_pkey; Type: CONSTRAINT; Schema: public; Owner: -

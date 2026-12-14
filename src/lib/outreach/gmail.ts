@@ -13,9 +13,10 @@ import { googleServiceAccount } from "@/lib/platform/clients";
 import type { EmailAddress } from "@/lib/email/recipients";
 import { parseAddressHeader } from "./addressHeader";
 import { EmailSendError } from "./sendErrors";
+import { findSentViaUnipile, sendEmailViaUnipile, unipileAccountForSender } from "./unipileEmail";
 
-/** Our own header on every campaign send: the outreach_emails row id, so the reconciler can find exactly that message in Sent. */
-export const SEND_ID_HEADER = "X-AgentSDR-Send-Id";
+import { SEND_ID_HEADER } from "./sendIdHeader";
+export { SEND_ID_HEADER };
 
 async function jwtFor(subject: string, scopes: string[]) {
   const key = googleServiceAccount(await requirePlatformCredentials("google"));
@@ -143,6 +144,11 @@ export async function buildRawEmailMessage(params: SendEmailParams): Promise<Buf
 export async function sendEmail(params: SendEmailParams): Promise<SendEmailResult> {
   const { from, threadId } = params;
 
+  // A mailbox linked through Unipile has no Google credentials: it sends
+  // through its Unipile account instead (unipileEmail.ts).
+  const unipileAccount = await unipileAccountForSender(from);
+  if (unipileAccount) return sendEmailViaUnipile(unipileAccount, params);
+
   // Each phase fails differently for the caller (sendErrors.ts): before the
   // send request nothing can have reached Gmail; during it, maybe.
   let encoded: string;
@@ -218,6 +224,8 @@ export async function findSentMessage(
   from: string,
   search: { to: string; subject: string | null; sendId: string; after: Date },
 ): Promise<SentMessage | null> {
+  const unipileAccount = await unipileAccountForSender(from);
+  if (unipileAccount) return findSentViaUnipile(await requirePlatformCredentials("unipile"), unipileAccount, search);
   const auth = await jwtFor(from, ["https://www.googleapis.com/auth/gmail.readonly"]);
   const gmail = google.gmail({ version: "v1", auth });
   // Two minutes of slack for clock skew between this server and Gmail.

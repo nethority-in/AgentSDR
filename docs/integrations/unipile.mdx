@@ -19,6 +19,7 @@ Unipile is the service AgentSDR uses to reach LinkedIn and WhatsApp. You connect
 
 Unipile powers:
 
+- **Email**: Gmail, Outlook and IMAP mailboxes linked through Unipile send outreach and CRM replies, and their replies reach the CRM through the **Email replies** webhook. See [Email through Unipile](/email/connect#email-through-unipile).
 - **LinkedIn**: connection invitations, messages, search and inbox sync. See [LinkedIn accounts](/linkedin/accounts).
 - **WhatsApp**: messaging, the Numbers list and calling. See [WhatsApp numbers](/whatsapp/accounts).
 - **Webhooks**: Unipile tells AgentSDR when an invitation is accepted or a message arrives.
@@ -71,7 +72,7 @@ flowchart LR
 1. **Live verification.** AgentSDR asks Unipile for one account (`GET /api/v1/accounts?limit=1`) with your token. A wrong DSN or token fails here and nothing is saved.
 2. **Webhook registration.** AgentSDR registers the webhooks it needs in your Unipile workspace through Unipile's API, so you do not set anything up in the Unipile dashboard. Registration replaces earlier ones and never duplicates. It is **skipped on a localhost address**, because Unipile's servers cannot reach it. Run AgentSDR at its public address and click **Register again**, or save again, to register.
 
-The card's **Webhooks** line shows a badge: **2 registered** (green), **Registration failed**, **Not registered** (skipped, for example on a local address) or **Not registered yet**, with **Register again** and **Show URLs and secret** (owners and admins). The URLs, the secret and how deliveries are checked are in the [Webhooks reference](/integrations#webhooks-reference).
+The card's **Webhooks** line shows a badge: **3 registered** (green), **Registration failed**, **Not registered** (skipped, for example on a local address) or **Not registered yet**, with **Register again** and **Show URLs and secret** (owners and admins). The URLs, the secret and how deliveries are checked are in the [Webhooks reference](/integrations#webhooks-reference).
 
 ## Link accounts
 
@@ -96,10 +97,10 @@ Connecting Unipile gives AgentSDR access to your Unipile workspace. You then lin
 ## Check that it works
 
 <Check>
-The Unipile card shows **Connected** and a **Last verified** time, and its **Webhooks** line shows **2 registered**.
+The Unipile card shows **Connected** and a **Last verified** time, and its **Webhooks** line shows **3 registered**.
 </Check>
 
-1. In the Unipile dashboard, open the webhooks list. You should see two entries named **AgentSDR · LinkedIn connection accepted** and **AgentSDR · Messages (LinkedIn and WhatsApp)**, pointing at your public address with `?org=` in the URL.
+1. In the Unipile dashboard, open the webhooks list. You should see three entries named **AgentSDR · LinkedIn connection accepted**, **AgentSDR · Messages (LinkedIn and WhatsApp)** and **AgentSDR · Email replies**, pointing at your public address with `?org=` in the URL.
 2. Link an account (above) and confirm it appears under **Settings → LinkedIn → Accounts** or **Settings → WhatsApp → Numbers**.
 3. Send yourself a WhatsApp message to a linked number. A message arriving is stored first in a webhook ledger, so even a failed delivery is retried by the `replay-webhooks` job ([Self-hosting](/self-hosting)).
 

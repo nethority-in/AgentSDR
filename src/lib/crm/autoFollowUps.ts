@@ -41,6 +41,7 @@ import { isMigrationControlPaused, type MigrationControl } from "@/lib/migration
 import { mailboxes } from "@/lib/outreach/schema";
 import { isWithinWorkingHours, mailboxHoursFromWeekly } from "@/lib/outreach/workingHours";
 import { isPlatformConnected } from "@/lib/platform/credentials";
+import { isEmailConnected } from "@/lib/outreach/emailPlatform";
 import { inOrg, runInOrganization } from "@/lib/tenancy/scope";
 import {
   deliverWhatsappFromCrm,
@@ -424,7 +425,7 @@ type AccountSlot = { ok: false } | { ok: true; afterSend?: () => Promise<void> }
 /** Whether the account may send one follow-up now; for a mailbox it also takes the mailbox's turn. */
 async function takeAccountSlot(channel: CrmChannel, accountRef: string, now: Date): Promise<AccountSlot> {
   if (isMigrationControlPaused(CHANNEL_PAUSE[channel])) return { ok: false };
-  if (!(await isPlatformConnected(PLATFORM[channel]))) return { ok: false };
+  if (channel === "email" ? !(await isEmailConnected()) : !(await isPlatformConnected(PLATFORM[channel]))) return { ok: false };
   if (!(await gapPassed(channel, accountRef, now))) return { ok: false };
 
   if (channel === "email") {

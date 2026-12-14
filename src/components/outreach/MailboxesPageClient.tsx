@@ -9,7 +9,6 @@ import { formatPercent } from "@/components/analytics/theme";
 import { DocsLink } from "@/components/page/DocsLink";
 import { EmptyState } from "@/components/page/EmptyState";
 import { ACCOUNTS_PAGE_SIZE, AccountsFrame, AccountsNoMatch, AccountsPager, type AccountFilter } from "@/components/settings/AccountsOverview";
-import AddMailboxButton from "./AddMailboxButton";
 import MailboxTable from "./MailboxTable";
 import type { mailboxes } from "@/lib/outreach/schema";
 
@@ -55,10 +54,9 @@ export default function MailboxesPageClient({ mailboxes, sendGapMinutes }: { mai
           <EmptyState
             icon={RiMailLine}
             title="No mailboxes yet"
-            description="Add a Google Workspace address authorised for sending, and campaigns can start sending from it."
+            description="Add a Google Workspace address, or link a Gmail, Outlook or IMAP account through Unipile, with the buttons at the top right. Campaigns can then send from it."
             action={
               <div className="flex flex-wrap items-center justify-center gap-2">
-                <AddMailboxButton />
                 <DocsLink page="email/connect#add-a-mailbox" />
               </div>
             }
