@@ -2,6 +2,7 @@ import "server-only";
 
 import { listOpenRouterByokCredentials, verifyOpenRouterInferenceKey } from "./openrouter";
 import { getAiProvider } from "../catalog";
+import { listAnthropicModels } from "./anthropicChat";
 
 /**
  * Confirms a key works before it is stored.
@@ -21,6 +22,10 @@ export async function verifyAiCredentials(
   if (!apiKey) throw new Error("API key is required");
 
   try {
+    if (providerKey === "anthropic") {
+      if (!(await listAnthropicModels(apiKey)).length) throw new Error("This Anthropic key can use no models");
+      return;
+    }
     if (providerKey === "openrouter") {
       const managementKey = credentials.managementKey?.trim();
       if (!managementKey) throw new Error("OpenRouter management key is required");

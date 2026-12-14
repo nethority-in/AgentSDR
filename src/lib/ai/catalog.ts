@@ -1,4 +1,5 @@
 import type { AiUseCase } from "@/lib/grid/types";
+import { ANTHROPIC_PROVIDER } from "./providers/anthropic";
 import { OPENROUTER_PROVIDER } from "./providers/openrouter";
 import type { AiModelDefinition, AiProviderDefinition } from "./types";
 
@@ -14,6 +15,9 @@ export const AI_PROVIDERS: AiProviderDefinition[] = [
 ];
 
 export function getAiProvider(key: string): AiProviderDefinition | null {
+  // Anthropic is connectable (AI Settings, direct key) but is not in
+  // AI_PROVIDERS: table AI columns still run through OpenRouter only.
+  if (key === ANTHROPIC_PROVIDER.key) return ANTHROPIC_PROVIDER;
   return AI_PROVIDERS.find((provider) => provider.key === key) ?? null;
 }
 
