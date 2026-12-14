@@ -16,6 +16,9 @@ import { organizations } from "@/lib/auth/schema";
 
 export type MailboxStatus = "connecting" | "connected" | "failed" | "disabled";
 
+/** How a mailbox is reached: our Google service account, or an account linked through Unipile. */
+export type MailboxProvider = "google" | "unipile";
+
 export type WorkingDay = { enabled: boolean; from: string; to: string }; // from/to as "HH:mm" 24h
 
 export type WorkingHours = {
@@ -57,6 +60,10 @@ export const mailboxes = pgTable("outreach_mailboxes", {
   id: uuid("id").primaryKey().defaultRandom(),
   emailAddress: text("email_address").notNull().unique(),
   displayName: text("display_name"),
+  /** "google" (service account, the default) or "unipile" (an email account linked in Unipile). */
+  provider: text("provider").notNull().default("google").$type<MailboxProvider>(),
+  /** The Unipile account id of a "unipile" mailbox; null for Google. Global: inbound webhooks find their organization through it. */
+  unipileAccountId: text("unipile_account_id"),
   status: text("status").notNull().default("connecting").$type<MailboxStatus>(),
   lastError: text("last_error"),
   lastTestedAt: timestamp("last_tested_at", { withTimezone: true }),
@@ -72,7 +79,10 @@ export const mailboxes = pgTable("outreach_mailboxes", {
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow(),
 },
-  (t) => [index("outreach_mailboxes_organization_idx").on(t.organizationId)],
+  (t) => [
+    index("outreach_mailboxes_organization_idx").on(t.organizationId),
+    uniqueIndex("outreach_mailboxes_unipile_account_uq").on(t.unipileAccountId),
+  ],
 );
 
 export type SuppressionReason = "unsubscribed" | "bounced" | "manual" | "complaint";

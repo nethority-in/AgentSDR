@@ -41,6 +41,15 @@ export const UNIPILE_WEBHOOKS = [
     source: "messaging",
     events: ["message_received", "message_read", "message_delivered"],
   },
+  {
+    // Mail that arrives in a mailbox linked through Unipile: replies to
+    // outreach. Mailboxes on Google are read through Gmail instead.
+    key: "unipile-email",
+    label: "Email replies",
+    path: "/api/webhooks/unipile-email",
+    source: "email",
+    events: ["mail_received"],
+  },
 ] as const;
 
 /**

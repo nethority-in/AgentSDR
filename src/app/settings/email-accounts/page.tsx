@@ -1,4 +1,7 @@
 import AddMailboxButton from "@/components/outreach/AddMailboxButton";
+import UnipileMailboxButton from "@/components/outreach/UnipileMailboxButton";
+import { Suspense } from "react";
+import { isPlatformConnected } from "@/lib/platform/credentials";
 import MailboxesPageClient from "@/components/outreach/MailboxesPageClient";
 import { RequiresPlatform } from "@/components/settings/RequiresPlatform";
 import { SettingsPage } from "@/components/settings/SettingsPage";
@@ -17,18 +20,36 @@ async function Mailboxes() {
   return <MailboxesPageClient mailboxes={mailboxes} sendGapMinutes={rules.sendGapMinutes} />;
 }
 
+/** Which ways of adding a mailbox this organization has set up: Google Workspace, Unipile, or both. */
+async function MailboxActions() {
+  const ctx = await requirePageOrgContext();
+  const [google, unipile] = await runInOrganization(ctx.organizationId, () =>
+    Promise.all([isPlatformConnected("google"), isPlatformConnected("unipile")]),
+  );
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      {unipile && (
+        <Suspense fallback={null}>
+          <UnipileMailboxButton />
+        </Suspense>
+      )}
+      {google && <AddMailboxButton />}
+    </div>
+  );
+}
+
 export default function EmailAccountsPage() {
   return (
     <SettingsPage
       title="Email accounts"
-      description="The mailboxes outreach campaigns send from."
+      description="The mailboxes outreach campaigns send from: Google Workspace addresses, or Gmail, Outlook and IMAP accounts linked through Unipile."
       actions={
-        <RequiresPlatform platform="google" fallback={null}>
-          <AddMailboxButton />
+        <RequiresPlatform platform="google" or="unipile" fallback={null}>
+          <MailboxActions />
         </RequiresPlatform>
       }
     >
-      <RequiresPlatform platform="google">
+      <RequiresPlatform platform="google" or="unipile">
         <Mailboxes />
       </RequiresPlatform>
     </SettingsPage>

@@ -3,7 +3,8 @@ import { db } from "@/lib/db";
 import { inboxContacts, inboxMessages } from "@/lib/inbox/schema";
 import { people } from "@/lib/leads/schema";
 import { connections as linkedinConnections, messages as linkedinMessages } from "@/lib/linkedin/schema";
-import { isPlatformConnected, isPlatformNotConnectedError } from "@/lib/platform/credentials";
+import { isPlatformNotConnectedError } from "@/lib/platform/credentials";
+import { isEmailConnected } from "@/lib/outreach/emailPlatform";
 import { sendEmail } from "@/lib/outreach/gmail";
 import { sendMessage as sendLinkedInMessage } from "@/services/unipile.service";
 import {
@@ -163,7 +164,7 @@ function providerErrorIsDefinite(error: unknown): boolean {
 
 export const sendThroughCrmProvider: CrmSendAdapter = async (input) => {
   if (input.channel === "email") {
-    if (!(await isPlatformConnected("google"))) throw new DefiniteCrmSendError("Google Workspace is not connected — connect it in Settings → Email → Connection");
+    if (!(await isEmailConnected())) throw new DefiniteCrmSendError("Email is not connected — connect Google Workspace in Settings → Email → Connection, or Unipile in Settings → LinkedIn → Connection");
     if (!input.recipientEmail) throw new DefiniteCrmSendError("The Person has no Email address");
     if (!input.subject) throw new DefiniteCrmSendError("Email subject is required");
     const result = await sendEmail({

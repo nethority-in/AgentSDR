@@ -270,6 +270,26 @@ campaigns (`scripts/create-referral-campaigns.ts`) are Urgent.
 `scripts/e2e/campaign-priority.ts` and `campaign-priority-api.ts` prove it on
 a disposable database.
 
+## Email: Google or Unipile, per mailbox
+
+A mailbox (`outreach_mailboxes`) is reached one of two ways, its `provider`:
+`google` (the service account impersonates the address; the default) or
+`unipile` (an email account linked in the organization's Unipile workspace,
+`unipile_account_id`, `scripts/add-mailbox-unipile.ts`). Callers never choose:
+`sendEmail` and `findSentMessage` (`src/lib/outreach/gmail.ts`) look the
+sender up and hand a Unipile mailbox to `unipileEmail.ts`, so the scheduler,
+CRM sends and the send reconciler are unchanged. Field translation is pure in
+`unipileEmailMapping.ts` (tested). A send carries the outreach_emails id as
+`Idempotency-Key` and as the `X-AgentSDR-Send-Id` header; an error from
+Unipile sets `status` only for a refusal (4xx), so a 5xx or timeout stays
+"uncertain" and is settled by looking in Sent, never re-sent blind. Replies
+arrive on the `email` webhook (`/api/webhooks/unipile-email`, one of
+`UNIPILE_WEBHOOKS`, public in `proxy.ts`, secret-checked) and go through the
+same `ingestGmailReply`; a Unipile mailbox has no Gmail watch or history
+sync. "Email connected" means Google OR Unipile (`isEmailConnected()`,
+`RequiresPlatform ... or=`). Mailboxes come in by Unipile's hosted sign-in
+(`/api/outreach/mailboxes/unipile/link`) and `syncUnipileMailboxes()`.
+
 ## Sending rules, not constants
 
 Operational numbers — emails a day, send gaps, sending hours, LinkedIn

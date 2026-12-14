@@ -29,7 +29,7 @@ type SyncMailboxOptions = {
   failedAttempts?: (gmailMessageId: string) => Promise<number>;
 };
 
-async function failedAttemptsInDb(gmailMessageId: string): Promise<number> {
+export async function failedAttemptsInDb(gmailMessageId: string): Promise<number> {
   const [row] = await db
     .select({ n: count() })
     .from(inboundEvents)
@@ -54,6 +54,9 @@ export async function syncMailboxInbox(mailboxId: string, options: SyncMailboxOp
   }
   const [mailbox] = await db.select().from(mailboxes).where(and(inOrg(mailboxes), eq(mailboxes.id, mailboxId))).limit(1);
   if (!mailbox || mailbox.status !== "connected") return { synced: 0 };
+  // A Unipile mailbox has no Gmail history to read: its replies arrive on the
+  // Unipile webhook (app/api/webhooks/unipile-email).
+  if (mailbox.provider === "unipile") return { synced: 0 };
   if (!mailbox.lastHistoryId) return { synced: 0 }; // nothing to diff against yet
 
   let syncResult;

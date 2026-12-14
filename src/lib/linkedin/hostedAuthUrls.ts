@@ -24,6 +24,8 @@ export function hostedAuthCallbackUrls(
   requestOrigin?: string | null,
   notifySecret?: string | null,
   organizationId?: string | null,
+  /** Where the wizard returns the user; LinkedIn's accounts page unless another feature (email accounts) passes its own. */
+  returnPath: string = HOSTED_AUTH_RETURN_PATH,
 ): {
   successRedirectUrl: string;
   failureRedirectUrl: string;
@@ -49,8 +51,8 @@ export function hostedAuthCallbackUrls(
   const notifyOrigin = configured && !LOCAL_ORIGIN.test(configured) ? configured : null;
 
   return {
-    successRedirectUrl: `${returnOrigin}${HOSTED_AUTH_RETURN_PATH}?unipile=success`,
-    failureRedirectUrl: `${returnOrigin}${HOSTED_AUTH_RETURN_PATH}?unipile=failure`,
+    successRedirectUrl: `${returnOrigin}${returnPath}?unipile=success`,
+    failureRedirectUrl: `${returnOrigin}${returnPath}?unipile=failure`,
     notifyUrl:
       notifySecret && notifyOrigin
         ? `${notifyOrigin}${HOSTED_AUTH_NOTIFY_PATH}?secret=${encodeURIComponent(notifySecret)}${

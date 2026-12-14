@@ -17,7 +17,7 @@
 import { and, asc, eq, lt } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { people } from "@/lib/leads/schema";
-import { isPlatformConnected } from "@/lib/platform/credentials";
+import { isEmailConnected } from "./emailPlatform";
 import { isMigrationControlPaused } from "@/lib/migration/controls";
 import { inOrg, runInOrganization } from "@/lib/tenancy/scope";
 import { mailboxes, outreachCampaigns, outreachEmails, outreachLeads } from "./schema";
@@ -58,7 +58,7 @@ export async function reconcileUnsettledSends(options: { now?: Date; find?: type
     result.checked += 1;
     try {
       await runInOrganization(row.organizationId, async () => {
-        if (!googleConnected.has(row.organizationId)) googleConnected.set(row.organizationId, await isPlatformConnected("google"));
+        if (!googleConnected.has(row.organizationId)) googleConnected.set(row.organizationId, await isEmailConnected());
         await settle(row.emailId, now, find, googleConnected.get(row.organizationId)!, result);
       });
     } catch (err) {
@@ -97,7 +97,7 @@ async function settle(
   let found: Awaited<ReturnType<typeof findSentMessage>> = null;
   let unreadable: string | null = null;
   if (!mailbox || !row.to) unreadable = "its mailbox or recipient is gone";
-  else if (!googleConnected) unreadable = "Google Workspace is not connected";
+  else if (!googleConnected) unreadable = "neither Google Workspace nor Unipile is connected";
   else {
     try {
       found = await find(mailbox.emailAddress, { to: row.to, subject: email.subject, sendId: email.id, after: claimedAt });

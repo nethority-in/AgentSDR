@@ -1,0 +1,25 @@
+name: build-branch
+# Builds the unipile-email and combined branches into an image tagged with the
+# branch name (ghcr.io/nethority-in/agentsdr:<branch>). It never touches
+# :latest and never connects to the server: the server is switched by hand.
+on:
+  push:
+    branches: [unipile-email, combined]
+permissions:
+  contents: read
+  packages: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          tags: ghcr.io/nethority-in/agentsdr:${{ github.ref_name }}

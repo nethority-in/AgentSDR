@@ -17,7 +17,7 @@ import { personVariables } from "@/lib/leads/variables";
 import { mailboxes, outreachLeads, outreachEmails, outreachCampaigns, outreachMailboxQueue } from "./schema";
 import type { SequenceStep } from "./schema";
 import { sendEmail } from "./gmail";
-import { isPlatformConnected } from "@/lib/platform/credentials";
+import { isEmailConnected } from "./emailPlatform";
 import { isSuppressed } from "./suppression";
 import { isWithinWorkingHours } from "./workingHours";
 import { channelRules } from "@/lib/channels/rules.server";
@@ -98,8 +98,8 @@ export async function runSchedulerTick(options: { send?: SendFunction; now?: Dat
 async function tickOrganization(result: TickResult, now: Date, send: SendFunction, injectedSender: boolean) {
   // An injected sender (tests) bypasses Gmail entirely, so only the real one needs credentials.
   // Google is connected per organization: one without it is skipped, not the whole tick.
-  if (!injectedSender && !(await isPlatformConnected("google"))) {
-    console.log(`[outreach/scheduler] Google Workspace is not connected for organization ${currentOrganizationId()}; skipped`);
+  if (!injectedSender && !(await isEmailConnected())) {
+    console.log(`[outreach/scheduler] Neither Google Workspace nor Unipile is connected for organization ${currentOrganizationId()}; skipped`);
     return;
   }
 
