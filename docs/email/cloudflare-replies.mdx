@@ -1,0 +1,36 @@
+---
+title: Replies through Cloudflare (no Mailjet Parse)
+---
+
+Mailjet's Parse API (inbound) may be refused on your plan ("Recipient address
+rejected: Access denied"). If the domain's mail is on Cloudflare Email Routing,
+a small Worker can catch replies and post them to AgentSDR's reply webhook
+instead. The webhook reads a raw email as well as Mailjet's Parse JSON.
+
+1. **Worker.** Cloudflare → Workers & Pages → Create → Create Worker, name it
+   `agentsdr-replies`, Deploy, then Edit code and paste:
+
+   ```js
+   export default {
+     async email(message, env) {
+       const raw = await new Response(message.raw).arrayBuffer();
+       const res = await fetch(env.WEBHOOK_URL, {
+         method: "POST",
+         headers: { "Content-Type": "message/rfc822" },
+         body: raw,
+       });
+       if (!res.ok) message.setReject("AgentSDR could not take this message");
+     },
+   };
+   ```
+
+2. **Variable.** Worker → Settings → Variables and Secrets → add a **Secret**
+   `WEBHOOK_URL` = the Reply webhook URL from Settings → Email → Mailboxes
+   (Mailjet). Deploy.
+3. **Route.** Email → Email Routing → Routing rules → Create address: custom
+   address `reply`, action **Send to a Worker**, destination `agentsdr-replies`.
+   Other rules (such as `support@`) stay as they are.
+4. **AgentSDR.** Settings → Email → Connection → Mailjet: set **Reply-To
+   address** to `reply@<your domain>` and Save.
+
+A reply is then read like any other: it lands in Action required.
