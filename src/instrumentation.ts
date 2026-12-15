@@ -1,6 +1,7 @@
 // Next.js calls register() exactly once when the server process boots.
 // Starts the background loops: the outreach send tick, the WhatsApp campaign
-// sender and the AI calling campaign engine (single-instance, see their
+// sender, the AI calling campaign engine and the phone call campaign dialer
+// (single-instance, see their
 // internalScheduler.ts), and the scheduled jobs
 // (src/lib/scheduler/internalScheduler.ts: each organization's daily rollover
 // at its own new-day time, LinkedIn outreach, webhook replay,
@@ -28,6 +29,8 @@ export async function register() {
     startInternalWhatsappCampaignScheduler();
     const { startInternalAiCallingScheduler } = await import("./lib/calls/aiCampaigns/internalScheduler");
     startInternalAiCallingScheduler();
+    const { startPhoneCampaignScheduler } = await import("./lib/phoneCalls/campaignScheduler");
+    startPhoneCampaignScheduler();
   }
 
   // Scheduled jobs; INTERNAL_SCHEDULER=false leaves them to an external cron.

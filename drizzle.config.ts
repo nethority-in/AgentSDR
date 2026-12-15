@@ -117,6 +117,8 @@ const OWNED_TABLES = [
   "api_keys",
   "phone_calls",
   "phone_call_settings",
+  "phone_call_campaigns",
+  "phone_call_campaign_leads",
   "meeting_link_settings",
   // Meetings & calls (src/lib/meetings/schema.ts)
   "member_connections",

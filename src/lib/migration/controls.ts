@@ -23,6 +23,7 @@ export type MigrationControl =
   | "linkedinSearch"
   | "gridWorker"
   | "aiCalling"
+  | "phoneCampaigns"
   | "meetingSync";
 
 const CONTROL_ENV: Record<MigrationControl, string> = {
@@ -38,6 +39,8 @@ const CONTROL_ENV: Record<MigrationControl, string> = {
   gridWorker: "PAUSE_GRID_WORKER",
   /** AI calling campaigns (src/lib/calls/aiCampaigns/engine.ts): no new calls or messages; open ones still settle. */
   aiCalling: "PAUSE_AI_CALLING",
+  /** AI phone call campaigns to ordinary numbers (src/lib/phoneCalls/campaignEngine.ts): no new dials; open calls still settle. */
+  phoneCampaigns: "PAUSE_PHONE_CAMPAIGNS",
   /** Reading connected Google Calendars into the CRM (src/lib/meetings/calendarSync.ts, job `meeting-sync`); "Sync now" still works. */
   meetingSync: "PAUSE_MEETING_SYNC",
 };

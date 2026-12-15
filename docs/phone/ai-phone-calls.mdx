@@ -27,3 +27,19 @@ Test with your own number first. Make sure you may lawfully call the people you 
 ## Not included yet
 
 CRM records, campaigns of many leads, outcomes such as "meeting booked", recordings and answering incoming calls. Today it is one call at a time.
+
+## Call campaigns
+
+On AI phone calls → **Campaigns**, paste a list of numbers (one per line, with
+a name if you have it) and the AI calls them one after another. A campaign has
+its calling hours and days (in your organization's time zone), the minutes
+between calls, the tries per number and the wait before a retry. **Start
+calling** runs it, **Pause** stops new dials (an open call finishes).
+
+The dialer places one call at a time per organization, only inside the hours,
+and an unanswered number (under 20 seconds) is tried again after the wait until
+its tries are used. Each number ends as Talked, No answer or Failed, with the
+call's summary on it; the full transcript of every call is under Call now →
+Calls. `PAUSE_PHONE_CAMPAIGNS=true` stops the dialer for every organization.
+Not yet: adding people from the lead database, a do-not-call check against the
+CRM, and outcomes that move CRM records.

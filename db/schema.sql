@@ -7197,6 +7197,8 @@ CREATE TABLE IF NOT EXISTS public.phone_calls (
     summary text,
     transcript jsonb,
     error text,
+    campaign_id uuid,
+    campaign_lead_id uuid,
     created_by uuid REFERENCES public.users(id) ON DELETE SET NULL,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL
@@ -7218,6 +7220,46 @@ CREATE TABLE IF NOT EXISTS public.phone_call_settings (
     instructions text,
     updated_at timestamp with time zone DEFAULT now() NOT NULL
 );
+
+--
+-- Name: phone_call_campaigns; Type: TABLE; Schema: public; Owner: -  (scripts/add-phone-call-campaigns.ts)
+--
+
+CREATE TABLE IF NOT EXISTS public.phone_call_campaigns (
+    organization_id uuid NOT NULL REFERENCES public.organizations(id),
+    id uuid DEFAULT gen_random_uuid() PRIMARY KEY,
+    name text NOT NULL,
+    status text DEFAULT 'draft' NOT NULL,
+    hours_start text DEFAULT '10:00' NOT NULL,
+    hours_end text DEFAULT '18:00' NOT NULL,
+    weekdays integer[] DEFAULT '{1,2,3,4,5}'::integer[] NOT NULL,
+    gap_minutes integer DEFAULT 5 NOT NULL,
+    max_attempts integer DEFAULT 2 NOT NULL,
+    retry_after_minutes integer DEFAULT 180 NOT NULL,
+    created_by uuid REFERENCES public.users(id) ON DELETE SET NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS phone_call_campaigns_organization_idx ON public.phone_call_campaigns USING btree (organization_id, status);
+
+CREATE TABLE IF NOT EXISTS public.phone_call_campaign_leads (
+    organization_id uuid NOT NULL REFERENCES public.organizations(id),
+    id uuid DEFAULT gen_random_uuid() PRIMARY KEY,
+    campaign_id uuid NOT NULL REFERENCES public.phone_call_campaigns(id) ON DELETE CASCADE,
+    phone text NOT NULL,
+    name text,
+    status text DEFAULT 'pending' NOT NULL,
+    attempts integer DEFAULT 0 NOT NULL,
+    next_attempt_at timestamp with time zone,
+    last_call_id uuid,
+    summary text,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS phone_call_campaign_leads_phone_uq ON public.phone_call_campaign_leads USING btree (campaign_id, phone);
+CREATE INDEX IF NOT EXISTS phone_call_campaign_leads_due_idx ON public.phone_call_campaign_leads USING btree (campaign_id, status, next_attempt_at);
 
 --
 -- Name: meeting_link_settings; Type: TABLE; Schema: public; Owner: -  (scripts/add-meeting-providers.ts)

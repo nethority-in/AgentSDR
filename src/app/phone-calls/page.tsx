@@ -1,4 +1,4 @@
-import PhoneCallsClient from "@/components/phoneCalls/PhoneCallsClient";
+import PhoneCallsTabs from "@/components/phoneCalls/PhoneCallsTabs";
 import { PageHeader } from "@/components/page/PageHeader";
 import { can, requirePageOrgContext } from "@/lib/auth/context";
 import { isPlatformConnected } from "@/lib/platform/credentials";
@@ -13,8 +13,8 @@ export default async function PhoneCallsPage() {
   const ready = await runInOrganization(ctx.organizationId, async () => (await isPlatformConnected("elevenlabs")) && !!(await getPhoneCallSettings())?.phoneNumberId);
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader title="AI phone calls" description="The AI agent calls an ordinary phone number from your number, talks to them and writes up the call." />
-      <PhoneCallsClient ready={ready} canSetUp={can(ctx, { integrations: ["manage"] })} />
+      <PageHeader title="AI phone calls" description="The AI agent calls ordinary phone numbers from your number, one at a time or as a campaign over a list, talks to them and writes up each call." />
+      <PhoneCallsTabs ready={ready} canSetUp={can(ctx, { integrations: ["manage"] })} />
     </div>
   );
 }

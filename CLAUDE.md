@@ -1147,8 +1147,13 @@ the ElevenLabs account (`ensurePhoneAgent`, μ-law 8 kHz, no client tools); each
 call brings its prompt (`calls/phone-agent-system`, the organization's calling
 instructions) as overrides and is dialed with `POST /v1/convai/twilio/outbound-call`.
 There is no webhook: an open call is refreshed from `GET /v1/convai/conversations/:id`
-whenever the list is read (status, duration, summary, transcript). Not yet:
-CRM records, campaigns, outcomes, call recordings, incoming calls.
+whenever the list is read (status, duration, summary, transcript). **Campaigns** (`phone_call_campaigns` / `_leads`, `scripts/add-phone-call-campaigns.ts`;
+`campaigns.server.ts`, the dialer `campaignEngine.ts` as an in-process 20 s tick,
+production only, `PAUSE_PHONE_CAMPAIGNS`): pasted numbers, calling hours, a gap,
+tries and a retry wait; one call at a time per organization, a number claimed
+(`calling`, attempts + 1) before it is dialed, settled by `outcomeAfterCall`
+(`campaignRules.ts`, pure). Not yet: CRM records, outcomes on the CRM, call
+recordings, incoming calls.
 
 ## WhatsApp messaging (Unipile)
 

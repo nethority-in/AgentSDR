@@ -32,6 +32,9 @@ export const phoneCalls = pgTable(
     summary: text("summary"),
     transcript: jsonb("transcript").$type<PhoneCallTranscriptTurn[]>(),
     error: text("error"),
+    /** The campaign and lead this call was placed for (phone_call_campaigns); null for a call placed by hand. */
+    campaignId: uuid("campaign_id"),
+    campaignLeadId: uuid("campaign_lead_id"),
     createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
@@ -59,3 +62,68 @@ export const phoneCallSettings = pgTable("phone_call_settings", {
 
 export type PhoneCallRow = typeof phoneCalls.$inferSelect;
 export type PhoneCallSettingsRow = typeof phoneCallSettings.$inferSelect;
+
+export type PhoneCampaignStatus = "draft" | "active" | "paused" | "completed";
+export type PhoneCampaignLeadStatus = "pending" | "calling" | "completed" | "no_answer" | "failed";
+
+/**
+ * A list of phone numbers the AI calls one after another, inside calling hours
+ * (src/lib/phoneCalls/campaigns.server.ts). scripts/add-phone-call-campaigns.ts.
+ */
+export const phoneCallCampaigns = pgTable(
+  "phone_call_campaigns",
+  {
+    organizationId: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id),
+    id: uuid("id").primaryKey().defaultRandom(),
+    name: text("name").notNull(),
+    status: text("status").notNull().default("draft").$type<PhoneCampaignStatus>(),
+    /** Calling hours, "HH:mm" in the organization's time zone, on these ISO weekdays (1 = Monday). */
+    hoursStart: text("hours_start").notNull().default("10:00"),
+    hoursEnd: text("hours_end").notNull().default("18:00"),
+    weekdays: integer("weekdays").array().notNull().default([1, 2, 3, 4, 5]),
+    /** Minutes between the end of one call and the next dial. */
+    gapMinutes: integer("gap_minutes").notNull().default(5),
+    /** Dials per number, the first included. */
+    maxAttempts: integer("max_attempts").notNull().default(2),
+    /** Minutes before an unanswered number is tried again. */
+    retryAfterMinutes: integer("retry_after_minutes").notNull().default(180),
+    createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("phone_call_campaigns_organization_idx").on(t.organizationId, t.status)],
+);
+
+export const phoneCallCampaignLeads = pgTable(
+  "phone_call_campaign_leads",
+  {
+    organizationId: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id),
+    id: uuid("id").primaryKey().defaultRandom(),
+    campaignId: uuid("campaign_id")
+      .notNull()
+      .references(() => phoneCallCampaigns.id, { onDelete: "cascade" }),
+    /** E.164. */
+    phone: text("phone").notNull(),
+    name: text("name"),
+    status: text("status").notNull().default("pending").$type<PhoneCampaignLeadStatus>(),
+    attempts: integer("attempts").notNull().default(0),
+    /** When a pending number may be dialed (null = now). */
+    nextAttemptAt: timestamp("next_attempt_at", { withTimezone: true }),
+    lastCallId: uuid("last_call_id"),
+    /** The last call's summary, copied when it ends. */
+    summary: text("summary"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("phone_call_campaign_leads_phone_uq").on(t.campaignId, t.phone),
+    index("phone_call_campaign_leads_due_idx").on(t.campaignId, t.status, t.nextAttemptAt),
+  ],
+);
+
+export type PhoneCampaignRow = typeof phoneCallCampaigns.$inferSelect;
+export type PhoneCampaignLeadRow = typeof phoneCallCampaignLeads.$inferSelect;

@@ -175,7 +175,7 @@ export async function buildPhonePrompt(
   };
 }
 
-export async function placePhoneCall(input: { to: string; contactName?: string | null; createdBy: string | null }): Promise<PhoneCallRow> {
+export async function placePhoneCall(input: { to: string; contactName?: string | null; createdBy: string | null; campaign?: { id: string; leadId: string } }): Promise<PhoneCallRow> {
   const to = normalizePhone(input.to, await organizationPhoneCountry());
   if (!to) throw new CallApiError(400, "That is not a valid phone number. Include the country code, like +91 98765 43210");
   const settings = await getPhoneCallSettings();
@@ -193,6 +193,8 @@ export async function placePhoneCall(input: { to: string; contactName?: string |
       contactName,
       fromPhoneNumberId: settings.phoneNumberId,
       fromNumber: settings.phoneNumber,
+      campaignId: input.campaign?.id ?? null,
+      campaignLeadId: input.campaign?.leadId ?? null,
       createdBy: input.createdBy,
     })
     .returning();
