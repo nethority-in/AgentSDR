@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import * as Button from "@/components/alignui/button";
 import * as Input from "@/components/alignui/input";
 import { Callout, Field } from "@/components/settings/SettingsKit";
+import TelephonyProviderGuide from "./TelephonyProviderGuide";
 
 type NumberOption = { id: string; number: string; label: string; provider: string };
 type Loaded = {
@@ -76,26 +77,27 @@ export default function PhoneCallingSettings() {
 
   if (!loaded.connected) {
     return (
-      <Callout
-        tone="warning"
-        title="Connect ElevenLabs first"
-        action={
-          <Button.Root asChild variant="primary" mode="filled" size="small">
-            <Link href="/settings/ai">Open AI provider</Link>
-          </Button.Root>
-        }
-      >
-        The AI speaks on phone calls through ElevenLabs Agents. Add your ElevenLabs API key under Settings → AI provider.
-      </Callout>
+      <div className="flex flex-col gap-5">
+        <Callout
+          tone="warning"
+          title="Step 1: connect ElevenLabs"
+          action={
+            <Button.Root asChild variant="primary" mode="filled" size="small">
+              <Link href="/settings/ai">Open AI provider</Link>
+            </Button.Root>
+          }
+        >
+          The AI speaks on phone calls through ElevenLabs Agents. On the AI provider page, find &ldquo;Voice agent (ElevenLabs)&rdquo;, paste your ElevenLabs API
+          key and save. Then come back here to choose the number.
+        </Callout>
+        <TelephonyProviderGuide />
+      </div>
     );
   }
 
   return (
     <div className="flex flex-col gap-5">
-      <Callout tone="info" title="How it connects">
-        In ElevenLabs, open Agents → Phone numbers and import your Twilio number (or a SIP trunk). It appears in the list below. The Twilio or SIP
-        keys stay in ElevenLabs; AgentSDR only needs your ElevenLabs key.
-      </Callout>
+      <TelephonyProviderGuide />
 
       <Field
         label="Call from"

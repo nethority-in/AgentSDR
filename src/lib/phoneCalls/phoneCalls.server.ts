@@ -197,10 +197,12 @@ export async function placePhoneCall(input: { to: string; contactName?: string |
     })
     .returning();
   try {
-    const started = await api<{ success?: boolean; message?: string; conversation_id?: string | null; callSid?: string | null }>(
+    // Twilio numbers have their own outbound endpoint; every other provider (Plivo, Exotel, Knowlarity… ) is a SIP trunk.
+    const provider = (await listElevenLabsPhoneNumbers()).find((number) => number.id === settings.phoneNumberId)?.provider ?? "twilio";
+    const started = await api<{ success?: boolean; message?: string; conversation_id?: string | null; callSid?: string | null; sip_call_id?: string | null }>(
       key,
       "POST",
-      "/v1/convai/twilio/outbound-call",
+      provider.toLowerCase().includes("sip") ? "/v1/convai/sip-trunk/outbound-call" : "/v1/convai/twilio/outbound-call",
       {
         agent_id: agentId,
         agent_phone_number_id: settings.phoneNumberId,
@@ -216,7 +218,7 @@ export async function placePhoneCall(input: { to: string; contactName?: string |
     if (started.success === false) throw new CallApiError(424, started.message || "ElevenLabs could not place the call");
     const [updated] = await db
       .update(phoneCalls)
-      .set({ conversationId: started.conversation_id ?? null, callSid: started.callSid ?? null, updatedAt: new Date() })
+      .set({ conversationId: started.conversation_id ?? null, callSid: started.callSid ?? started.sip_call_id ?? null, updatedAt: new Date() })
       .where(and(inOrg(phoneCalls), eq(phoneCalls.id, row.id)))
       .returning();
     return updated;

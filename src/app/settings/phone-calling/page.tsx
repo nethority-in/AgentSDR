@@ -10,7 +10,7 @@ export default async function Page() {
   return (
     <SettingsPage
       title="Phone calls"
-      description="The number the AI agent calls ordinary phone numbers from, and how it introduces itself. Runs on ElevenLabs Agents with a Twilio or SIP number."
+      description="The number the AI agent calls ordinary phone numbers from, and how it introduces itself. Runs on ElevenLabs Agents with a Twilio, Plivo, Exotel or Knowlarity number."
       width="narrow"
     >
       <PhoneCallingSettings />
