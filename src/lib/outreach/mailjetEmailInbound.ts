@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, eq } from "drizzle-orm";
+import { and, desc, eq } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { createStepLogger } from "@/lib/debugLog";
 import { inboundEvents } from "@/lib/inbox/schema";
@@ -22,12 +22,15 @@ export async function handleMailjetInboundWebhook(payload: Record<string, unknow
   const message = inboundFromMailjetParse(payload);
   if (!message) return "skipped";
   const { fromEmail: ownAddress } = await requirePlatformCredentials("mailjet");
-  const [mailbox] = await db
+  // The current From address first; after it was changed, the organization's other Mailjet mailbox, so a reply to an
+  // older email (Reply-To stays the same) is still read.
+  const mailjetMailboxes = await db
     .select()
     .from(mailboxes)
-    .where(and(inOrg(mailboxes), eq(mailboxes.emailAddress, ownAddress), eq(mailboxes.provider, "mailjet")))
-    .limit(1);
-  if (!mailbox || mailbox.status !== "connected") return "skipped";
+    .where(and(inOrg(mailboxes), eq(mailboxes.provider, "mailjet"), eq(mailboxes.status, "connected")))
+    .orderBy(desc(mailboxes.updatedAt));
+  const mailbox = mailjetMailboxes.find((candidate) => candidate.emailAddress === ownAddress) ?? mailjetMailboxes[0];
+  if (!mailbox) return "skipped";
   // Mail from the mailbox itself (a bounce loop or a copy of our own send) is not a reply.
   if (message.fromEmail === mailbox.emailAddress) return "skipped";
 
