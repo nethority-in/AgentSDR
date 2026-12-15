@@ -8,6 +8,7 @@ import { normalizePhone } from "@/lib/calls/phone";
 import { loadRehearsalContext } from "@/lib/calls/agentContext";
 import { DEFAULT_CALLING_INSTRUCTIONS, fillCallingPlaceholders } from "@/lib/calls/callingInstructions";
 import { DEFAULT_AGENT_NAME } from "@/lib/calls/contract";
+import { DEFAULT_ELEVENLABS_VOICE } from "@/lib/calls/elevenlabs/contract";
 import { CallApiError } from "@/lib/calls/sessions";
 import { renderAiInstructions } from "@/lib/crm/ai/instructions";
 import { getPromptTemplate } from "@/lib/observability/langfuse";
@@ -26,7 +27,6 @@ import { phoneCallSettings, phoneCalls, type PhoneCallRow, type PhoneCallSetting
  * list is read).
  */
 
-const PHONE_VOICE = "EaBs7G1VibMrNAuz2Na7";
 const PLACEHOLDER_PROMPT = "You are an AI calling agent. Your instructions for each call arrive when the call starts.";
 const SYNC_TTL_MS = 10 * 60 * 1000;
 
@@ -88,7 +88,7 @@ function agentName(): string {
 }
 
 /** Telephony wants 8 kHz μ-law both ways; the prompt, first line and voice come per call as overrides. */
-function phoneAgentConfig() {
+function phoneAgentConfig(voice: string) {
   return {
     name: agentName(),
     tags: ["agentsdr", "phone"],
@@ -108,7 +108,7 @@ function phoneAgentConfig() {
         },
       },
       language_presets: { hi: { overrides: { agent: { language: "hi" }, tts: { model_id: "eleven_flash_v2_5" } } } },
-      tts: { model_id: "eleven_flash_v2", voice_id: PHONE_VOICE, agent_output_audio_format: "ulaw_8000" },
+      tts: { model_id: "eleven_flash_v2", voice_id: voice, agent_output_audio_format: "ulaw_8000" },
       asr: { provider: "scribe_realtime", user_input_audio_format: "ulaw_8000" },
       turn: { turn_eagerness: "normal" },
       conversation: { max_duration_seconds: 900 },
@@ -125,14 +125,38 @@ function phoneAgentConfig() {
 }
 
 const synced = new Map<string, { agentId: string; at: number }>();
+const voices = new Map<string, { voice: string; at: number }>();
+
+/**
+ * The voice the phone agent speaks with. The default (a library voice) is
+ * only usable once it is in the account's own voices; an account without it
+ * made ElevenLabs refuse every call ("A voice for the voice_id … was not
+ * found"). So the account's voices are read: the default when it is there,
+ * else the first voice the account has.
+ */
+export async function phoneVoice(key: Credentials): Promise<string> {
+  const cacheKey = currentOrganizationId();
+  const cached = voices.get(cacheKey);
+  if (cached && Date.now() - cached.at < SYNC_TTL_MS) return cached.voice;
+  let voice = DEFAULT_ELEVENLABS_VOICE;
+  try {
+    const body = await api<{ voices?: { voice_id?: unknown }[] }>(key, "GET", "/v1/voices");
+    const ids = (body.voices ?? []).map((item) => item.voice_id).filter((id): id is string => typeof id === "string");
+    if (ids.length && !ids.includes(DEFAULT_ELEVENLABS_VOICE)) voice = ids[0]!;
+  } catch (error) {
+    console.warn("[phone-calls] could not read the account's voices:", error instanceof Error ? error.message : error);
+  }
+  voices.set(cacheKey, { voice, at: Date.now() });
+  return voice;
+}
 
 /** The organization's phone agent in ElevenLabs: created when missing, brought up to date at most every 10 minutes per process. */
-export async function ensurePhoneAgent(key: Credentials): Promise<string> {
+export async function ensurePhoneAgent(key: Credentials, voice: string): Promise<string> {
   const cacheKey = currentOrganizationId();
   const cached = synced.get(cacheKey);
   if (cached && Date.now() - cached.at < SYNC_TTL_MS) return cached.agentId;
   const name = agentName();
-  const config = phoneAgentConfig();
+  const config = phoneAgentConfig(voice);
   const found = await api<{ agents?: { agent_id: string; name: string }[] }>(key, "GET", `/v1/convai/agents?search=${encodeURIComponent(name)}&page_size=20`);
   const existing = found.agents?.find((agent) => agent.name === name);
   let agentId: string;
@@ -181,7 +205,8 @@ export async function placePhoneCall(input: { to: string; contactName?: string |
   const settings = await getPhoneCallSettings();
   if (!settings?.phoneNumberId) throw new CallApiError(409, "Choose the number to call from in Settings → Phone calling first");
   const key = await credentials();
-  const agentId = await ensurePhoneAgent(key);
+  const voice = await phoneVoice(key);
+  const agentId = await ensurePhoneAgent(key, voice);
   const contactName = input.contactName?.trim() || null;
   const { system, firstMessage } = await buildPhonePrompt(settings, { name: contactName });
 
@@ -212,7 +237,7 @@ export async function placePhoneCall(input: { to: string; contactName?: string |
         conversation_initiation_client_data: {
           conversation_config_override: {
             agent: { prompt: { prompt: system }, first_message: firstMessage, language: "en" },
-            tts: { voice_id: PHONE_VOICE },
+            tts: { voice_id: voice },
           },
         },
       },
