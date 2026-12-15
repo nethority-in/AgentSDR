@@ -24,19 +24,18 @@ export type MailjetSendMessage = {
   Headers: Record<string, string>;
 };
 
-/** The Message-ID a send is given. Ours, so later steps can thread under it without reading Mailjet back. */
-export function mailjetMessageId(sendId: string | undefined, fromEmail: string, nonce: string): string {
-  const domain = fromEmail.split("@")[1] || "mailjet.local";
-  return `<${(sendId ?? nonce).replace(/[^A-Za-z0-9._-]/g, "")}@${domain}>`;
+/** The header a send-0011 error says Mailjet will not let us set ("Headers[Name]"), or null. */
+export function refusedHeaderName(errorText: string): string | null {
+  return errorText.match(/send-0011[\s\S]*?Headers\[\\?"?([A-Za-z0-9-]+)/)?.[1] ?? errorText.match(/Headers\[\\?"?([A-Za-z0-9-]+)/)?.[1] ?? null;
 }
 
 export function buildMailjetSendMessage(
   params: SendEmailParams,
   sender: { email: string; name: string | null; replyTo: string | null },
-  messageId: string,
+  dropHeaders: readonly string[] = [],
 ): MailjetSendMessage {
   const recipients = (list?: string[]) => (list ?? []).map((Email) => ({ Email }));
-  const headers: Record<string, string> = { "Message-ID": messageId };
+  const headers: Record<string, string> = {};
   if (params.sendId) headers[SEND_ID_HEADER] = params.sendId;
   if (params.inReplyTo) headers["In-Reply-To"] = params.inReplyTo;
   if (params.references?.length) headers.References = params.references.join(" ");
@@ -44,6 +43,8 @@ export function buildMailjetSendMessage(
     headers["List-Unsubscribe"] = `<${params.unsubscribeUrl}>`;
     headers["List-Unsubscribe-Post"] = "List-Unsubscribe=One-Click";
   }
+  // Mailjet refuses some headers in this collection (error send-0011): the ones it names are left out on a retry.
+  for (const name of dropHeaders) delete headers[name];
   const name = params.fromName?.trim() || sender.name?.trim() || undefined;
   return {
     From: { Email: sender.email, ...(name ? { Name: name } : {}) },

@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import {
   buildMailjetSendMessage,
   inboundFromMailjetParse,
-  mailjetMessageId,
+  refusedHeaderName,
   parseAddress,
   parseMailjetSendResponse,
 } from "./mailjetEmailMapping";
@@ -11,18 +11,15 @@ const sender = { email: "hello@acme.com", name: "Acme", replyTo: null };
 
 describe("buildMailjetSendMessage", () => {
   test("maps a first email", () => {
-    const id = mailjetMessageId("send-1", "hello@acme.com", "x");
     const message = buildMailjetSendMessage(
       { from: "hello@acme.com", to: ["a@b.com"], subject: "Hi", text: "Line1\nLine2", sendId: "send-1", unsubscribeUrl: "https://u/x" },
       sender,
-      id,
     );
-    expect(id).toBe("<send-1@acme.com>");
     expect(message.From).toEqual({ Email: "hello@acme.com", Name: "Acme" });
     expect(message.To).toEqual([{ Email: "a@b.com" }]);
     expect(message.HTMLPart).toBe("Line1<br>\nLine2");
     expect(message.CustomID).toBe("send-1");
-    expect(message.Headers["Message-ID"]).toBe(id);
+    expect(message.Headers["Message-ID"]).toBeUndefined();
     expect(message.Headers["X-AgentSDR-Send-Id"]).toBe("send-1");
     expect(message.Headers["List-Unsubscribe"]).toBe("<https://u/x>");
     expect(message.Headers["In-Reply-To"]).toBeUndefined();
@@ -32,13 +29,24 @@ describe("buildMailjetSendMessage", () => {
     const message = buildMailjetSendMessage(
       { from: "hello@acme.com", fromName: "Kuldeep", to: ["a@b.com"], cc: ["c@d.com"], subject: "Re: Hi", text: "x", inReplyTo: "<p@x>", references: ["<p@x>", "<q@x>"] },
       { ...sender, replyTo: "replies@parse.acme.com" },
-      "<n@acme.com>",
     );
     expect(message.From.Name).toBe("Kuldeep");
     expect(message.ReplyTo).toEqual({ Email: "replies@parse.acme.com", Name: "Kuldeep" });
     expect(message.Cc).toEqual([{ Email: "c@d.com" }]);
     expect(message.Headers["In-Reply-To"]).toBe("<p@x>");
     expect(message.Headers.References).toBe("<p@x> <q@x>");
+  });
+});
+
+describe("refusedHeaderName", () => {
+  test("reads the header Mailjet names", () => {
+    expect(refusedHeaderName('{"ErrorCode":"send-0011","ErrorMessage":"Header cannot be customized","ErrorRelatedTo":["Headers[\\"List-Unsubscribe\\"]"]}')).toBe("List-Unsubscribe");
+    expect(refusedHeaderName("send-0011 ... Headers[Message-ID]")).toBe("Message-ID");
+  });
+  test("null for other errors", () => expect(refusedHeaderName("Sender not allowed")).toBeNull());
+  test("a header can be dropped", () => {
+    const message = buildMailjetSendMessage({ from: "a@b.com", to: ["c@d.com"], subject: "s", text: "t", sendId: "x" }, sender, ["X-AgentSDR-Send-Id"]);
+    expect(message.Headers["X-AgentSDR-Send-Id"]).toBeUndefined();
   });
 });
 

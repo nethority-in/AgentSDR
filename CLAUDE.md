@@ -278,7 +278,8 @@ inbound secret — stored per organization like the others, never read from env.
 It is one verified sender, so one mailbox with `provider = 'mailjet'`
 (`ensureMailjetMailbox`, "Add Mailjet sender as mailbox"). `sendEmail` /
 `findSentMessage` route to `mailjetEmail.ts` (Send API v3.1; the send id is the
-CustomID and part of our own Message-ID). Replies need Mailjet's Parse API
+CustomID. Mailjet sets the Message-ID itself and refuses some custom headers
+(send-0011): the one it names is dropped and the send retried). Replies need Mailjet's Parse API
 pointed at `/api/webhooks/mailjet-inbound?org=&secret=` (public in `proxy.ts`,
 secret-checked); without a Reply-To on a parsed domain a Mailjet mailbox only
 sends. The mailbox page's toggle chooses between the Unipile and Mailjet add

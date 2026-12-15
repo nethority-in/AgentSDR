@@ -1,6 +1,5 @@
 import "server-only";
 
-import { randomUUID } from "node:crypto";
 import { and, eq } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { channelRules } from "@/lib/channels/rules.server";
@@ -8,7 +7,7 @@ import { requirePlatformCredentials } from "@/lib/platform/credentials";
 import type { PlatformCredentials } from "@/lib/platform/catalog";
 import { currentOrganizationId, inOrg } from "@/lib/tenancy/scope";
 import type { SendEmailParams, SendEmailResult, SentMessage } from "./gmail";
-import { buildMailjetSendMessage, mailjetMessageId, parseMailjetSendResponse } from "./mailjetEmailMapping";
+import { buildMailjetSendMessage, parseMailjetSendResponse, refusedHeaderName } from "./mailjetEmailMapping";
 import { mailboxes } from "./schema";
 import { EmailSendError } from "./sendErrors";
 import { mailboxHoursFromWeekly } from "./workingHours";
@@ -54,7 +53,7 @@ async function mailjetJson(
   });
   const text = await response.text().catch(() => "");
   if (!response.ok) {
-    throw new MailjetHttpError(response.status, `Mailjet answered ${response.status} to ${init.method} ${path}${text ? `: ${text.slice(0, 300)}` : ""}`);
+    throw new MailjetHttpError(response.status, `Mailjet answered ${response.status} to ${init.method} ${path}${text ? `: ${text.slice(0, 1200)}` : ""}`);
   }
   try {
     return text ? JSON.parse(text) : null;
@@ -80,26 +79,36 @@ export async function sendEmailViaMailjet(params: SendEmailParams): Promise<Send
   } catch (err) {
     throw new EmailSendError("auth", err);
   }
-  const messageId = mailjetMessageId(params.sendId, credentials.fromEmail, randomUUID());
-  let message;
-  try {
-    message = buildMailjetSendMessage(
-      params,
-      { email: credentials.fromEmail, name: credentials.fromName || null, replyTo: credentials.replyToEmail || null },
-      messageId,
-    );
-  } catch (err) {
-    throw new EmailSendError("prepare", err);
+  // Mailjet sets the RFC Message-ID itself and refuses some headers; both are
+  // fine for a first send. A header it names (send-0011) is dropped and the
+  // send retried: a 4xx refusal proves nothing went out.
+  const dropped: string[] = [];
+  for (let attempt = 0; ; attempt++) {
+    let message;
+    try {
+      message = buildMailjetSendMessage(
+        params,
+        { email: credentials.fromEmail, name: credentials.fromName || null, replyTo: credentials.replyToEmail || null },
+        dropped,
+      );
+    } catch (err) {
+      throw new EmailSendError("prepare", err);
+    }
+    try {
+      const parsed = parseMailjetSendResponse(await mailjetJson(credentials, "/v3.1/send", { method: "POST", body: { Messages: [message] } }));
+      // A 200 with an error inside is a refusal: nothing went out.
+      if (parsed.error) throw new MailjetHttpError(400, parsed.error);
+      return { id: parsed.id, messageId: null, threadId: null };
+    } catch (err) {
+      const refused = err instanceof MailjetHttpError ? refusedHeaderName(err.message) : null;
+      if (refused && attempt < 3 && !dropped.some((name) => name.toLowerCase() === refused.toLowerCase())) {
+        console.warn(`[outreach/mailjet] Mailjet refuses the ${refused} header; sending without it`);
+        dropped.push(refused);
+        continue;
+      }
+      throw new EmailSendError("send", err);
+    }
   }
-  let parsed: ReturnType<typeof parseMailjetSendResponse>;
-  try {
-    parsed = parseMailjetSendResponse(await mailjetJson(credentials, "/v3.1/send", { method: "POST", body: { Messages: [message] } }));
-  } catch (err) {
-    throw new EmailSendError("send", err);
-  }
-  // A 200 with an error inside is a refusal: nothing went out.
-  if (parsed.error) throw new EmailSendError("send", new MailjetHttpError(400, parsed.error));
-  return { id: parsed.id, messageId, threadId: null };
 }
 
 /** Looks the send up by the CustomID it carried. Throws when Mailjet cannot be asked; null means it is not there. */
@@ -115,7 +124,7 @@ export async function findSentViaMailjet(search: { sendId: string }): Promise<Se
   return {
     id: String(found.ID),
     threadId: null,
-    messageId: mailjetMessageId(search.sendId, credentials.fromEmail, ""),
+    messageId: null,
     sentAt: arrived && !Number.isNaN(arrived.getTime()) ? arrived : null,
   };
 }
