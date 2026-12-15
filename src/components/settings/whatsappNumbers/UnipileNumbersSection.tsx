@@ -35,8 +35,8 @@ function isFuture(iso: string | null): boolean {
 
 /**
  * Numbers still connected through Unipile (whatsapp_accounts, provider
- * "unipile"). Shown only while any exist: every new number is one AgentSDR
- * runs itself. Keeps the actions these rows always had.
+ * "unipile"). Always shown, so a number linked in Unipile can be pulled in
+ * with Sync; every new number is one AgentSDR runs itself. Keeps the actions these rows always had.
  */
 export function UnipileNumbersSection({
   accounts,
@@ -108,6 +108,13 @@ export function UnipileNumbersSection({
             </Table.Row>
           </Table.Header>
           <Table.Body spacing={4}>
+            {accounts.length === 0 && (
+              <Table.Row>
+                <Table.Cell colSpan={4} className="h-14 px-4 text-paragraph-sm text-text-sub-600">
+                  No numbers yet. Linked one in Unipile? Click Sync from Unipile.
+                </Table.Cell>
+              </Table.Row>
+            )}
             {accounts.map((account) => {
               const busy = busyId === account.id;
               const label = account.name || account.phone || "this number";

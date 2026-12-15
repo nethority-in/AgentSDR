@@ -409,15 +409,13 @@ export function WhatsappNumbersSettings({ rules, gologinConnected }: { rules: Wh
           </div>
         )}
 
-        {unipileAccounts.length > 0 && (
-          <UnipileNumbersSection
-            accounts={unipileAccounts}
-            rules={rules}
-            onAccounts={setAccounts}
-            onReload={load}
-            onEditLimit={setLimitAccount}
-          />
-        )}
+        <UnipileNumbersSection
+          accounts={unipileAccounts}
+          rules={rules}
+          onAccounts={setAccounts}
+          onReload={load}
+          onEditLimit={setLimitAccount}
+        />
 
         {stations !== null && (
           <section className="space-y-3">
