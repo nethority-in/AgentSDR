@@ -157,6 +157,21 @@ export async function setDefaultWhatsappAccount(id: string): Promise<WhatsappAcc
   return toWhatsappAccountSummary(row, (await channelRules("whatsapp")).warmupHours);
 }
 
+/**
+ * Removes a Unipile-linked number from AgentSDR, with its chats and messages
+ * (campaign enrollments on it lose the sender). It does not touch Unipile: a
+ * number still linked there comes back at the next sync. A calling station's
+ * number is removed from the Numbers list, not here.
+ */
+export async function removeWhatsappAccount(id: string): Promise<void> {
+  const removed = await db
+    .delete(whatsappAccounts)
+    .where(and(inOrg(whatsappAccounts), eq(whatsappAccounts.id, id), eq(whatsappAccounts.provider, "unipile")))
+    .returning({ id: whatsappAccounts.id });
+  if (!removed.length) throw new WhatsappApiError(404, "WhatsApp account not found");
+  await ensureDefaultAccount();
+}
+
 /** The number's own new-chats-a-day limit; null follows the organization's rule. */
 export async function setWhatsappNewChatsPerDay(id: string, newChatsPerDay: number | null): Promise<WhatsappAccountSummary> {
   const [row] = await db

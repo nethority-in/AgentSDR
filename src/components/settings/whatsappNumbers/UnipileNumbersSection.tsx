@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { RiDashboard3Line, RiDownloadLine, RiLoader4Line, RiMoreLine, RiRefreshLine, RiStarFill, RiStarLine } from "@remixicon/react";
+import { RiDashboard3Line, RiDownloadLine, RiLoader4Line, RiMoreLine, RiDeleteBinLine, RiRefreshLine, RiStarFill, RiStarLine } from "@remixicon/react";
 import { WhatsappLogo } from "@/components/whatsapp/WhatsappLogo";
 import * as Badge from "@/components/alignui/badge";
 import * as Button from "@/components/alignui/button";
@@ -11,7 +11,7 @@ import { Frame, FrameHeader, FramePanel } from "@/components/analytics/kit/Frame
 import { errorMessage, formatDate } from "@/components/crm/crm-utils";
 import { AccountIdentity, PresenceDot } from "@/components/settings/AccountsOverview";
 import { Callout } from "@/components/settings/SettingsKit";
-import { backfillWhatsappAccount, setDefaultWhatsappAccount, syncWhatsappAccounts } from "@/lib/whatsapp/client";
+import { backfillWhatsappAccount, removeWhatsappAccount, setDefaultWhatsappAccount, syncWhatsappAccounts } from "@/lib/whatsapp/client";
 import type { WhatsappAccountStatus, WhatsappAccountSummary } from "@/lib/whatsapp/contract";
 import { cn } from "@/utils/cn";
 import type { WhatsappNumberRules } from "./numberWords";
@@ -187,6 +187,19 @@ export function UnipileNumbersSection({
                           <Dropdown.Item onSelect={() => onEditLimit(account)}>
                             <Dropdown.ItemIcon as={RiDashboard3Line} />
                             New chats a day
+                          </Dropdown.Item>
+                          <Dropdown.Item
+                            onSelect={() => {
+                              if (!window.confirm(`Remove ${label} from AgentSDR? Its chats here are deleted. Disconnect it in Unipile too, or it comes back at the next sync.`)) return;
+                              void run(account, async () => {
+                                await removeWhatsappAccount(account.id);
+                                await onReload();
+                                setNotice(`${label} was removed.`);
+                              });
+                            }}
+                          >
+                            <Dropdown.ItemIcon as={RiDeleteBinLine} />
+                            Remove from AgentSDR
                           </Dropdown.Item>
                         </Dropdown.Content>
                       </Dropdown.Root>

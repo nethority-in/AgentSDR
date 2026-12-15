@@ -51,6 +51,11 @@ export function setWhatsappNewChatsPerDay(id: string, newChatsPerDay: number | n
   });
 }
 
+/** Removes a Unipile-linked number, with its chats, from AgentSDR. */
+export function removeWhatsappAccount(id: string): Promise<unknown> {
+  return jsonFetch(`/accounts/${encodeURIComponent(id)}`, { method: "DELETE" });
+}
+
 /** Pulls the account's recent chats from Unipile into AgentSDR. */
 export function backfillWhatsappAccount(id: string): Promise<unknown> {
   return jsonFetch(`/accounts/${encodeURIComponent(id)}/backfill`, { method: "POST" });
