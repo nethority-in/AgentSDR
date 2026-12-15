@@ -22,8 +22,11 @@ export async function POST(req: NextRequest) {
 
   const payload = await req.json().catch(() => null);
   if (!payload || typeof payload !== "object") return NextResponse.json({ error: "invalid body" }, { status: 400 });
+  const body = payload as Record<string, unknown>;
+  console.log(`[mailjet-inbound] received from=${String(body.From ?? body.Sender ?? "?")} subject=${String(body.Subject ?? "")} keys=${Object.keys(body).join(",")}`);
   try {
-    const outcome = await runInOrganization(organizationId, () => handleMailjetInboundWebhook(payload as Record<string, unknown>));
+    const outcome = await runInOrganization(organizationId, () => handleMailjetInboundWebhook(body));
+    console.log(`[mailjet-inbound] outcome=${outcome}`);
     return NextResponse.json({ ok: true, outcome });
   } catch (err) {
     console.error(`[mailjet-inbound] ${serializeError(err)}`);
