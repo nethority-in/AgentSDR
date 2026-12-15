@@ -1101,6 +1101,25 @@ transcription prompt) says they called us; `agentsdrStation.answerCall()`
 arms the hook before pressing Accept, so the agent's microphone and the
 recording work as on a placed call.
 
+## Meeting providers: Google Meet, Zoom, Teams instead of Cal.com
+
+`src/lib/meetingProviders/` (`contract.ts` and `rules.ts` pure + tested,
+`providers.server.ts` the calls). Settings → Meeting links
+(`meeting_link_settings`, `scripts/add-meeting-providers.ts`, which also widens
+`crm_meetings_provider_chk`) turns providers on and orders them (default
+preference Google, Zoom, Teams) and sets the bookable hours. Zoom
+(Server-to-Server OAuth) and Teams (Entra app, Graph `Calendars.ReadWrite`) are
+platform integrations `zoom` / `msteams`; Google Meet uses the Google Workspace
+service account impersonating the `googleHostEmail` (its delegation must also
+allow `calendar.events` and `calendar.freebusy`). When at least one provider is
+on and connected, `calendar.server.ts` offers the bookable hours minus the host's
+busy time and booked meetings (no time is offered if the provider cannot be
+asked) and books through the first working provider in order; the meeting is
+stored with `provider` google_meet / zoom / teams and `provider_booking_uid`
+"<provider>:<id>". A move creates a new meeting (new link) and removes the old
+one; a cancel deletes it. With none on, Cal.com works exactly as before. A lead
+booking themselves still needs a booking page (Cal.com or a pasted link).
+
 ## AI phone calls to ordinary numbers (ElevenLabs Agents)
 
 Separate from the WhatsApp calling above: the AI calls a normal phone number

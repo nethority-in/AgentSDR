@@ -229,7 +229,7 @@ export function parseMeetingLogEntry(value: unknown): MeetingLogEntry | null {
     startAt,
     endAt: iso(raw.endAt) ?? startAt,
     title: str(raw.title),
-    source: raw.source === "google_calendar" || raw.source === "fathom" ? raw.source : "calcom",
+    source: raw.source === "google_calendar" || raw.source === "fathom" || raw.source === "google_meet" || raw.source === "zoom" || raw.source === "teams" ? raw.source : "calcom",
     status: raw.status === "cancelled" ? "cancelled" : "booked",
     historical: raw.historical === true,
     attendees,

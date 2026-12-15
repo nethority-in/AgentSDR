@@ -16,7 +16,7 @@ export const MEETING_STAGE_KEYS = {
 export type MeetingRow = {
   id: string;
   /** Where the meeting came from; absent = Cal.com. */
-  provider?: "calcom" | "google_calendar" | "fathom";
+  provider?: "calcom" | "google_calendar" | "fathom" | "google_meet" | "zoom" | "teams";
   providerBookingUid: string | null;
   status: "booked" | "cancelled";
   startAt: Date;
@@ -113,7 +113,7 @@ export function bookingMovesStage(record: RecordStage, target: { id: string; sta
 }
 
 /** Where a meeting event came from, as notes and the timeline name it. */
-export type MeetingSourceName = "Cal.com" | "Google Calendar";
+export type MeetingSourceName = "Cal.com" | "Google Calendar" | "Google Meet" | "Zoom" | "Microsoft Teams";
 
 /** The stage-move note a booking leaves; drafts read it as what happened (stageMove.ts). */
 export function bookingNote(kind: "booked" | "cancelled", startAt: Date | null, via: MeetingSourceName = "Cal.com"): string {

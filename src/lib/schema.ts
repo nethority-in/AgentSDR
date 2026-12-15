@@ -96,3 +96,6 @@ export const cleanDomains = pgTable("clean_domains", {
 
 // AI phone calls to ordinary phone numbers, through ElevenLabs Agents (src/lib/phoneCalls/).
 export * from "./phoneCalls/schema";
+
+// Meeting providers (Google Meet, Zoom, Teams) beside Cal.com (src/lib/meetingProviders/).
+export * from "./meetingProviders/schema";

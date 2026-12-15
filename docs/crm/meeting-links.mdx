@@ -1,0 +1,24 @@
+---
+title: "Meeting links: Google Meet, Zoom, Teams"
+description: "Create the meetings leads agree to in Google Meet, Zoom or Microsoft Teams instead of Cal.com."
+---
+
+When a lead agrees to a time in the thread, AgentSDR can create the meeting and its join link itself. Turn on the providers you use and put them in order: the first one that is on and connected makes each meeting, and the next is tried if it fails. With none on, meetings are booked through Cal.com as before.
+
+Open **Settings → Meeting links**.
+
+## Google Meet
+1. Connect Google Workspace (Settings → Email → Connection).
+2. In the Google Admin console, add the scopes `https://www.googleapis.com/auth/calendar.events` and `https://www.googleapis.com/auth/calendar.freebusy` to the service account's domain-wide delegation.
+3. On the Meeting links page, enter the Workspace user whose calendar the meetings go on, and turn Google Meet on.
+
+## Zoom
+1. In the Zoom App Marketplace, create a **Server-to-Server OAuth** app and add the meeting scopes listed on the Zoom card. Activate it.
+2. Enter the Account ID, Client ID, Client secret and the host's email on the Zoom card.
+
+## Microsoft Teams
+1. In the Microsoft Entra admin center, register an app, add the Graph application permission **Calendars.ReadWrite** and grant admin consent.
+2. Create a client secret. Enter the tenant ID, client ID, secret value and the host's email on the Teams card.
+
+## What the AI offers
+The free times a lead can pick are your bookable hours (default Monday to Friday, 10:00 to 18:00) minus the host's busy time and meetings already booked. Change the hours, days and meeting length on the same page.

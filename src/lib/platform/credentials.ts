@@ -326,6 +326,16 @@ function normalize<K extends PlatformKey>(key: K, raw: Record<string, string>): 
     };
     return value as PlatformCredentials[K];
   }
+  if (key === "zoom") {
+    const value: PlatformCredentials["zoom"] = { accountId: text("accountId"), clientId: text("clientId"), clientSecret: text("clientSecret"), hostEmail: text("hostEmail").toLowerCase() };
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.hostEmail)) throw new Error("Host email must be an email address");
+    return value as PlatformCredentials[K];
+  }
+  if (key === "msteams") {
+    const value: PlatformCredentials["msteams"] = { tenantId: text("tenantId"), clientId: text("clientId"), clientSecret: text("clientSecret"), hostEmail: text("hostEmail").toLowerCase() };
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.hostEmail)) throw new Error("Host email must be an email address");
+    return value as PlatformCredentials[K];
+  }
   if (key === "gologin") {
     const value: PlatformCredentials["gologin"] = { apiToken: text("apiToken") };
     return value as PlatformCredentials[K];

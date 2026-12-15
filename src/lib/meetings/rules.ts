@@ -232,7 +232,7 @@ export const SAME_MEETING_WINDOW_MS = 30 * 60 * 1000;
 
 export type LeadMeetingRow = {
   id: string;
-  provider: "calcom" | "google_calendar" | "fathom";
+  provider: "calcom" | "google_calendar" | "fathom" | "google_meet" | "zoom" | "teams";
   calendarEventId: string | null;
   status: "booked" | "cancelled";
   startAt: Date;

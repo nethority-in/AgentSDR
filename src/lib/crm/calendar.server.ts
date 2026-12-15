@@ -12,7 +12,7 @@ import "server-only";
  * the send, before anything goes out, so a message never claims a meeting
  * Cal.com did not take.
  */
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, gt, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { getPlatformCredentials } from "@/lib/platform/credentials";
 import { CALCOM_BOOKING_METADATA } from "@/lib/calls/aiCampaigns/engineRules";
@@ -36,12 +36,23 @@ import {
   type DraftMeetingOutput,
   type ResolvedMeetingAction,
 } from "./calendar";
+import { parseProviderBookingUid, providerBookingUid, MEETING_PROVIDER_LABELS, type MeetingProviderKey } from "@/lib/meetingProviders/contract";
+import { bookableSlots } from "@/lib/meetingProviders/rules";
+import {
+  activeProviders,
+  busyTimes,
+  cancelProviderMeeting,
+  connectedProviders,
+  createProviderMeeting,
+  getMeetingLinkSettings,
+  type ProviderHost,
+} from "@/lib/meetingProviders/providers.server";
 import { crmBookingCodeInTransaction, crmBookingUrl } from "./bookingLink";
 import { appendCrmEvent } from "./events";
 import { moveRecordAfterSentMeeting, openMeetingAheadInTransaction, recordOwnCalcomBooking } from "./meetings";
 import { draftInOrg, lockCrmRecord } from "./records";
 import { CrmConflictError, CrmNotFoundError, withCrmTransaction } from "./repository";
-import { crmDrafts } from "./schema";
+import { crmDrafts, crmMeetings } from "./schema";
 
 const CALCOM_API = "https://api.cal.com/v2";
 /** Pinned per endpoint family, as Cal.com asks. */
@@ -135,6 +146,89 @@ async function freeSlots(access: CalendarAccess, timeZone: string, now: Date): P
   return parseCalcomSlots(result.body, access.meetingMinutes).filter((slot) => slot.start.getTime() > now.getTime());
 }
 
+/**
+ * The free times when a meeting provider makes the meetings: the bookable
+ * hours minus the host's busy time (read from the provider) and every meeting
+ * of the organization already booked. A provider that cannot be asked throws,
+ * so no time is offered blind (the caller writes the draft without a calendar).
+ */
+async function providerFreeSlots(
+  host: ProviderHost,
+  settings: Awaited<ReturnType<typeof getMeetingLinkSettings>>,
+  timeZone: string,
+  now: Date,
+): Promise<CalcomSlot[]> {
+  const until = new Date(now.getTime() + (CALENDAR_DAYS + 1) * 86_400_000);
+  const [hostBusy, booked] = await Promise.all([
+    busyTimes(host, now, until),
+    db.select({ start: crmMeetings.startAt, end: crmMeetings.endAt }).from(crmMeetings)
+      .where(and(inOrg(crmMeetings), eq(crmMeetings.status, "booked"), gt(crmMeetings.endAt, now))),
+  ]);
+  return bookableSlots({
+    now, days: CALENDAR_DAYS, timeZone, hoursStart: settings.hoursStart, hoursEnd: settings.hoursEnd,
+    weekdays: settings.weekdays, meetingMinutes: settings.meetingMinutes, busy: [...hostBusy, ...booked],
+  });
+}
+
+type ProviderOutcome = { booking: CalcomBooking | null; provider: MeetingProviderKey };
+
+/**
+ * Whether a draft's meeting action goes through a meeting provider rather than
+ * Cal.com: a booking when a provider is on and connected; a move or cancel
+ * when the meeting it acts on was made by one (its uid says so).
+ */
+async function providerPlan(action: CrmDraftMeetingAction): Promise<{ hosts: ProviderHost[]; from: { provider: MeetingProviderKey; externalId: string } | null } | null> {
+  const from = parseProviderBookingUid(action.fromBookingUid);
+  if (action.action === "book") {
+    const hosts = await activeProviders();
+    return hosts.length ? { hosts, from: null } : null;
+  }
+  if (!from) return null;
+  return { hosts: await activeProviders(), from };
+}
+
+async function performProviderAction(
+  plan: NonNullable<Awaited<ReturnType<typeof providerPlan>>>,
+  action: CrmDraftMeetingAction,
+  input: { name: string },
+): Promise<ProviderOutcome> {
+  const connected = await connectedProviders(await getMeetingLinkSettings());
+  if (action.action === "cancel") {
+    const host = connected.find((candidate) => candidate.provider === plan.from!.provider);
+    if (!host) throw new Error(`${MEETING_PROVIDER_LABELS[plan.from!.provider]} is no longer connected, so its meeting cannot be cancelled`);
+    await cancelProviderMeeting(host, plan.from!.externalId);
+    return { booking: null, provider: plan.from!.provider };
+  }
+  if (!action.startAt || !action.endAt) throw new Error("The meeting has no time");
+  const details = {
+    subject: input.name && input.name !== "Guest" ? `Meeting with ${input.name}` : "Meeting",
+    startAt: new Date(action.startAt),
+    endAt: new Date(action.endAt),
+    attendeeEmail: action.attendeeEmail,
+    attendeeName: input.name && input.name !== "Guest" ? input.name : null,
+  };
+  // A move makes a new meeting (a new link) and removes the old one; a booking tries the providers in the organization's order.
+  const hosts = plan.hosts.length ? plan.hosts : connected;
+  let lastError: unknown = null;
+  for (const host of hosts) {
+    try {
+      const created = await createProviderMeeting(host, details);
+      if (plan.from) {
+        const oldHost = connected.find((candidate) => candidate.provider === plan.from!.provider);
+        if (oldHost) await cancelProviderMeeting(oldHost, plan.from.externalId).catch((error) => console.warn(`[crm-calendar] could not remove the moved meeting: ${error instanceof Error ? error.message : String(error)}`));
+      }
+      return {
+        booking: { uid: providerBookingUid(host.provider, created.id), start: details.startAt, end: details.endAt, meetingUrl: created.joinUrl },
+        provider: host.provider,
+      };
+    } catch (error) {
+      lastError = error;
+      console.warn(`[crm-calendar] ${MEETING_PROVIDER_LABELS[host.provider]} could not create the meeting${hosts.length > 1 ? "; trying the next provider" : ""}: ${error instanceof Error ? error.message : String(error)}`);
+    }
+  }
+  throw lastError instanceof Error ? lastError : new Error("No meeting provider could create the meeting");
+}
+
 /** What a draft is given about the calendar, plus what checking its answer needs. */
 export type DraftCalendarContext = {
   calendar: DraftCalendar;
@@ -157,17 +251,20 @@ export async function loadDraftCalendar(input: {
   now?: Date;
 }): Promise<DraftCalendarContext | null> {
   try {
-    const access = await loadCalendarAccess(input.pipelineId);
-    if (!access) return null;
     const now = input.now ?? new Date();
+    // Google Meet, Zoom or Teams, when the organization turned one on, make the meetings; Cal.com otherwise.
+    const providerHosts = await activeProviders();
+    const access = providerHosts.length ? null : await loadCalendarAccess(input.pipelineId);
+    if (!providerHosts.length && !access) return null;
+    const settings = providerHosts.length ? await getMeetingLinkSettings() : null;
     const [slots, open] = await Promise.all([
-      freeSlots(access, input.timeZone, now),
+      settings ? providerFreeSlots(providerHosts[0]!, settings, input.timeZone, now) : freeSlots(access!, input.timeZone, now),
       withCrmTransaction((tx) => openMeetingAheadInTransaction(tx, input.recordId, now)),
     ]);
     return {
       calendar: {
         timeZone: input.timeZone,
-        meetingMinutes: access.meetingMinutes,
+        meetingMinutes: settings?.meetingMinutes ?? access!.meetingMinutes,
         bookingEmail: input.attendeeEmail?.trim() || null,
         openMeeting: open ? { start: localSlotKey(open.startAt, input.timeZone), weekday: localWeekday(open.startAt, input.timeZone) } : null,
         freeTimes: calendarFreeTimes(slots, input.timeZone),
@@ -257,21 +354,28 @@ export async function performDraftMeetingAction(draftId: string, revision: numbe
       .where(and(eq(crmDrafts.id, draft.id), sql`${crmDrafts.meetingAction}->>'status' = 'working'`));
 
   let booking: CalcomBooking | null;
+  let via: MeetingProviderKey | null = null;
   try {
-    const access = await loadCalendarAccess(record.pipelineId);
-    if (!access) throw new Error("Cal.com is not connected with an API key, or the CRM has no booking page");
     const [person] = await db.select({ fullName: people.fullName, firstName: people.firstName, lastName: people.lastName })
       .from(people).where(and(inOrg(people), eq(people.id, record.personId))).limit(1);
     const name = person?.fullName?.trim() || [person?.firstName, person?.lastName].filter(Boolean).join(" ").trim();
-    booking = await callCalcom(access, action, {
-      name: name || action.attendeeEmail?.split("@")[0] || "Guest",
-      bookingCode: claimed.bookingCode!,
-    });
+    const attendeeName = name || action.attendeeEmail?.split("@")[0] || "Guest";
+    const plan = await providerPlan(action);
+    if (plan) {
+      const outcome = await performProviderAction(plan, action, { name: attendeeName });
+      booking = outcome.booking;
+      via = outcome.provider;
+    } else {
+      const access = await loadCalendarAccess(record.pipelineId);
+      if (!access) throw new Error("Cal.com is not connected with an API key, or the CRM has no booking page");
+      booking = await callCalcom(access, action, { name: attendeeName, bookingCode: claimed.bookingCode! });
+    }
   } catch (error) {
     await release("pending");
     const reason = error instanceof Error ? error.message : String(error);
     throw new CrmConflictError(`${describeMeetingAction(action)} failed, so nothing was sent. ${reason}. Rewrite the draft to offer other times, or remove the meeting from it.`);
   }
+  const sourceLabel = via ? MEETING_PROVIDER_LABELS[via] : "Cal.com";
 
   const done: CrmDraftMeetingAction = {
     ...action,
@@ -289,20 +393,21 @@ export async function performDraftMeetingAction(draftId: string, revision: numbe
   try {
     await recordOwnCalcomBooking(record.id, booking
       ? { kind: "booked", uid: booking.uid, startTime: booking.start, endTime: booking.end, rescheduleUid: action.fromBookingUid, bookingCode: claimed.bookingCode!, contactId: null, emails: [], phones: [] }
-      : { kind: "cancelled", uid: action.fromBookingUid, startTime: null, endTime: null, rescheduleUid: null, bookingCode: null, contactId: null, emails: [], phones: [] });
+      : { kind: "cancelled", uid: action.fromBookingUid, startTime: null, endTime: null, rescheduleUid: null, bookingCode: null, contactId: null, emails: [], phones: [] },
+    via ?? "calcom");
     await withCrmTransaction(async (tx) => {
       const locked = await lockCrmRecord(tx, record.id);
       await appendCrmEvent(tx, {
         personId: locked.personId, crmRecordId: locked.id, pipelineId: locked.pipelineId,
         eventType: `meeting.${action.action === "cancel" ? "cancelled" : action.action === "reschedule" ? "rescheduled" : "booked"}`,
-        actorType: "system", actorRef: "Cal.com",
+        actorType: "system", actorRef: sourceLabel,
         toData: { draftId: draft.id, bookingUid: done.bookingUid, startAt: done.startAt, endAt: done.endAt },
         meta: { via: "draft", summary: describeMeetingAction(done) },
         contextVersion: locked.contextVersion,
       });
     });
   } catch (error) {
-    console.error(`[crm-calendar] draft ${draft.id}: Cal.com ${action.action} done but not recorded: ${error instanceof Error ? error.message : String(error)}`);
+    console.error(`[crm-calendar] draft ${draft.id}: ${sourceLabel} ${action.action} done but not recorded: ${error instanceof Error ? error.message : String(error)}`);
   }
   return done;
 }

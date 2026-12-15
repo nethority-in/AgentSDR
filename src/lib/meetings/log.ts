@@ -266,7 +266,7 @@ function attendeesOf(row: LogRow): MeetingLogAttendee[] {
 }
 
 function sourceOf(value: string): MeetingLogSource {
-  return value === "google_calendar" || value === "fathom" ? value : "calcom";
+  return value === "google_calendar" || value === "fathom" || value === "google_meet" || value === "zoom" || value === "teams" ? value : "calcom";
 }
 
 function toEntry(row: LogRow): MeetingLogEntry {

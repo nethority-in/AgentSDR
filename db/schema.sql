@@ -1674,7 +1674,7 @@ CREATE TABLE public.crm_meetings (
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
     CONSTRAINT crm_meetings_outcome_at_chk CHECK (((outcome IS NULL) = (outcome_at IS NULL))),
     CONSTRAINT crm_meetings_outcome_chk CHECK (((outcome IS NULL) OR (outcome = ANY (ARRAY['showed'::text, 'no_show'::text])))),
-    CONSTRAINT crm_meetings_provider_chk CHECK ((provider = 'calcom'::text)),
+    CONSTRAINT crm_meetings_provider_chk CHECK ((provider = ANY (ARRAY['calcom'::text, 'google_calendar'::text, 'fathom'::text, 'google_meet'::text, 'zoom'::text, 'teams'::text]))),
     CONSTRAINT crm_meetings_status_chk CHECK ((status = ANY (ARRAY['booked'::text, 'cancelled'::text]))),
     CONSTRAINT crm_meetings_time_chk CHECK ((end_at >= start_at))
 );
@@ -7216,6 +7216,21 @@ CREATE TABLE IF NOT EXISTS public.phone_call_settings (
     agent_name text,
     opening_line text,
     instructions text,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+--
+-- Name: meeting_link_settings; Type: TABLE; Schema: public; Owner: -  (scripts/add-meeting-providers.ts)
+--
+
+CREATE TABLE IF NOT EXISTS public.meeting_link_settings (
+    organization_id uuid PRIMARY KEY REFERENCES public.organizations(id),
+    providers text[] DEFAULT '{}'::text[] NOT NULL,
+    google_host_email text,
+    hours_start text DEFAULT '10:00'::text NOT NULL,
+    hours_end text DEFAULT '18:00'::text NOT NULL,
+    weekdays integer[] DEFAULT '{1,2,3,4,5}'::integer[] NOT NULL,
+    meeting_minutes integer DEFAULT 30 NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL
 );
 

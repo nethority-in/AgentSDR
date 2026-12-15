@@ -197,6 +197,12 @@ async function tryMoveStage(
 type MeetingSource = { via: MeetingSourceName; actorRef: string };
 const CALCOM: MeetingSource = { via: "Cal.com", actorRef: "Cal.com" };
 const GOOGLE_CALENDAR: MeetingSource = { via: "Google Calendar", actorRef: "Google Calendar" };
+/** A meeting a provider (Google Meet, Zoom, Teams) made for a draft; recorded by recordOwnCalcomBooking. */
+const PROVIDER_SOURCES: Partial<Record<CrmMeetingProvider, MeetingSource>> = {
+  google_meet: { via: "Google Meet", actorRef: "Google Meet" },
+  zoom: { via: "Zoom", actorRef: "Zoom" },
+  teams: { via: "Microsoft Teams", actorRef: "Microsoft Teams" },
+};
 
 type LeadMeeting = MeetingRow & { provider: CrmMeetingProvider; calendarEventId: string | null; answer: string | null };
 
@@ -305,7 +311,7 @@ async function cancelMeetingInTransaction(
 
 // --- Cal.com events --------------------------------------------------------------
 
-async function applyBooked(tx: CrmTransaction, record: CrmRecord, event: CalcomBookingEvent, options: MeetingEventOptions = WEBHOOK_EVENT): Promise<CrmMeetingEventResult> {
+async function applyBooked(tx: CrmTransaction, record: CrmRecord, event: CalcomBookingEvent, options: MeetingEventOptions = WEBHOOK_EVENT, provider: CrmMeetingProvider = "calcom"): Promise<CrmMeetingEventResult> {
   const result = (action: CrmMeetingEventResult["action"], stageMoved = false): CrmMeetingEventResult => ({ recordId: record.id, action, stageMoved });
   if (!event.startTime) return result("ignored");
   const startAt = event.startTime;
@@ -315,21 +321,21 @@ async function applyBooked(tx: CrmTransaction, record: CrmRecord, event: CalcomB
   if (decision.action === "none") return result("ignored");
   if (decision.action === "update") {
     // A meeting first read from a Google Calendar becomes Cal.com's once its booking arrives.
-    const set = event.uid ? { providerBookingUid: event.uid, provider: "calcom" as const } : {};
+    const set = event.uid ? { providerBookingUid: event.uid, provider } : {};
     await moveMeetingInTransaction(tx, record, { meetingId: decision.meetingId, startAt, endAt, startChanged: decision.startChanged, set });
     return result("rescheduled");
   }
-  const booked = await bookMeetingInTransaction(tx, record, { provider: "calcom", providerBookingUid: event.uid, startAt, endAt }, options, CALCOM);
+  const booked = await bookMeetingInTransaction(tx, record, { provider, providerBookingUid: event.uid, startAt, endAt }, options, PROVIDER_SOURCES[provider] ?? CALCOM);
   // The uid is already held (a concurrent delivery got there first).
   if (!booked) return result("ignored");
   return result("booked", booked.stageMoved);
 }
 
-async function applyCancelled(tx: CrmTransaction, record: CrmRecord, event: CalcomBookingEvent, options: MeetingEventOptions = WEBHOOK_EVENT): Promise<CrmMeetingEventResult> {
+async function applyCancelled(tx: CrmTransaction, record: CrmRecord, event: CalcomBookingEvent, options: MeetingEventOptions = WEBHOOK_EVENT, provider: CrmMeetingProvider = "calcom"): Promise<CrmMeetingEventResult> {
   const meetings = await meetingsOf(tx, record.id);
   const meetingId = cancelledMeetingId({ uid: event.uid, startAt: event.startTime }, meetings);
   if (!meetingId) return { recordId: record.id, action: "ignored", stageMoved: false };
-  const { stageMoved } = await cancelMeetingInTransaction(tx, record, meetingId, meetings, options, CALCOM);
+  const { stageMoved } = await cancelMeetingInTransaction(tx, record, meetingId, meetings, options, PROVIDER_SOURCES[provider] ?? CALCOM);
   return { recordId: record.id, action: "cancelled", stageMoved };
 }
 
@@ -353,11 +359,11 @@ export async function handleCrmMeetingEvent(event: CalcomBookingEvent): Promise<
  * cancelled) at once, so Cal.com's own webhook for it finds the work done,
  * but the stage is left for `moveRecordAfterSentMeeting`.
  */
-export async function recordOwnCalcomBooking(recordId: string, event: CalcomBookingEvent): Promise<CrmMeetingEventResult> {
+export async function recordOwnCalcomBooking(recordId: string, event: CalcomBookingEvent, provider: CrmMeetingProvider = "calcom"): Promise<CrmMeetingEventResult> {
   return withCrmTransaction(async (tx) => {
     const record = await lockCrmRecord(tx, recordId);
     const options: MeetingEventOptions = { moveStage: false, next: "follow_up" };
-    return event.kind === "booked" ? applyBooked(tx, record, event, options) : applyCancelled(tx, record, event, options);
+    return event.kind === "booked" ? applyBooked(tx, record, event, options, provider) : applyCancelled(tx, record, event, options, provider);
   });
 }
 

@@ -16,7 +16,7 @@
 
 import { docsPageUrl } from "@/lib/support";
 
-export type PlatformKey = "unipile" | "google" | "mailjet" | "r2" | "gologin" | "calcom" | "langfuse" | "elevenlabs";
+export type PlatformKey = "unipile" | "google" | "mailjet" | "zoom" | "msteams" | "r2" | "gologin" | "calcom" | "langfuse" | "elevenlabs";
 
 /** The decrypted credential object stored for each platform. */
 export type PlatformCredentials = {
@@ -50,6 +50,22 @@ export type PlatformCredentials = {
     replyToEmail: string;
     /** Secret on the inbound-parse webhook URL. Generated on first save. */
     inboundSecret: string;
+  };
+  zoom: {
+    /** Zoom Server-to-Server OAuth app (Zoom App Marketplace → Develop → Build App). */
+    accountId: string;
+    clientId: string;
+    clientSecret: string;
+    /** The Zoom user (email) the meetings are created for. */
+    hostEmail: string;
+  };
+  msteams: {
+    /** Microsoft Entra (Azure AD) app registration with application permission Calendars.ReadWrite. */
+    tenantId: string;
+    clientId: string;
+    clientSecret: string;
+    /** The Microsoft 365 user (email) whose calendar the meetings are created on. */
+    hostEmail: string;
   };
   r2: {
     accountId: string;
@@ -313,6 +329,48 @@ export const PLATFORM_INTEGRATIONS: readonly PlatformIntegration[] = [
     ],
   },
   {
+    key: "zoom",
+    name: "Zoom",
+    description: "Creates Zoom meetings with a join link when a lead agrees to a time in the CRM, instead of Cal.com.",
+    enables: ["Zoom meetings booked from CRM replies"],
+    websiteUrl: "https://zoom.us",
+    iconUrl: "https://www.google.com/s2/favicons?domain=zoom.us&sz=64",
+    docsUrl: "https://developers.zoom.us/docs/internal-apps/s2s-oauth/",
+    setupSteps: [
+      "In the Zoom App Marketplace, open Develop → Build App and create a Server-to-Server OAuth app.",
+      "Add the scopes meeting:write:meeting:admin, meeting:update:meeting:admin, meeting:delete:meeting:admin and meeting:read:list_meetings:admin, then activate the app.",
+      "Copy the Account ID, Client ID and Client Secret from the app's credentials.",
+      "Enter them below with the email of the Zoom user the meetings should belong to, and save.",
+    ],
+    fields: [
+      { key: "accountId", label: "Account ID", help: "Shown on the app's App Credentials page.", inputType: "text", required: true, secret: false },
+      { key: "clientId", label: "Client ID", help: "On the same page.", inputType: "text", required: true, secret: false },
+      { key: "clientSecret", label: "Client secret", help: "On the same page. Keep it private.", inputType: "password", required: true, secret: true },
+      { key: "hostEmail", label: "Host email", placeholder: "you@yourcompany.com", help: "The Zoom user the meetings are created for. They must be a user in your Zoom account.", inputType: "text", required: true, secret: false },
+    ],
+  },
+  {
+    key: "msteams",
+    name: "Microsoft Teams",
+    description: "Creates Teams meetings (with a join link) on a Microsoft 365 calendar when a lead agrees to a time in the CRM, instead of Cal.com.",
+    enables: ["Teams meetings booked from CRM replies"],
+    websiteUrl: "https://www.microsoft.com/microsoft-teams",
+    iconUrl: "/Integrations - Icon/microsoft.svg",
+    docsUrl: "https://learn.microsoft.com/en-us/graph/api/user-post-events",
+    setupSteps: [
+      "In the Microsoft Entra admin center (Azure), open App registrations → New registration and create an app for AgentSDR.",
+      "Under API permissions add the Microsoft Graph application permission Calendars.ReadWrite and click Grant admin consent.",
+      "Under Certificates & secrets create a client secret and copy its value. It is shown only once.",
+      "Copy the Directory (tenant) ID and Application (client) ID from the app's Overview, enter them below with the email of the Microsoft 365 user whose calendar the meetings go on, and save.",
+    ],
+    fields: [
+      { key: "tenantId", label: "Directory (tenant) ID", help: "App registration → Overview.", inputType: "text", required: true, secret: false },
+      { key: "clientId", label: "Application (client) ID", help: "App registration → Overview.", inputType: "text", required: true, secret: false },
+      { key: "clientSecret", label: "Client secret value", help: "Certificates & secrets. Copy the Value, not the Secret ID.", inputType: "password", required: true, secret: true },
+      { key: "hostEmail", label: "Host email", placeholder: "you@yourcompany.com", help: "A Microsoft 365 user with a mailbox. Their calendar gets the meetings.", inputType: "text", required: true, secret: false },
+    ],
+  },
+  {
     key: "r2",
     name: "Cloudflare R2",
     description: "Stores WhatsApp call recordings and contact photos.",
@@ -507,6 +565,8 @@ export const OPENROUTER_ICON_URL = "/Integrations - Icon/openrouter.svg";
 export const PLATFORM_SETTINGS_HREF: Record<PlatformKey, string> = {
   google: "/settings/email-connection",
   mailjet: "/settings/email-connection",
+  zoom: "/settings/meeting-links",
+  msteams: "/settings/meeting-links",
   unipile: "/settings/linkedin-connection",
   r2: "/settings/whatsapp-connection",
   gologin: "/settings/whatsapp-connection",
@@ -519,6 +579,8 @@ export const PLATFORM_SETTINGS_HREF: Record<PlatformKey, string> = {
 export const PLATFORM_SETTINGS_LABEL: Record<PlatformKey, string> = {
   google: "Settings → Email → Connection",
   mailjet: "Settings → Email → Connection",
+  zoom: "Settings → Meeting links",
+  msteams: "Settings → Meeting links",
   unipile: "Settings → LinkedIn → Connection",
   r2: "Settings → WhatsApp → Integrations",
   gologin: "Settings → WhatsApp → Integrations",

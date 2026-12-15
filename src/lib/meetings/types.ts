@@ -208,7 +208,7 @@ export type MeetingNotes = {
 export const MEETING_LOG_TABS = ["upcoming", "needs_answer", "past", "unlinked"] as const;
 export type MeetingLogTab = (typeof MEETING_LOG_TABS)[number];
 
-export type MeetingLogSource = "google_calendar" | "calcom" | "fathom";
+export type MeetingLogSource = "google_calendar" | "calcom" | "fathom" | "google_meet" | "zoom" | "teams";
 
 export type MeetingLogAttendee = { email: string; name: string | null; external: boolean };
 

@@ -69,6 +69,8 @@ export const SCOPED_TABLES: readonly ScopedTable[] = [
   // AI phone calls to ordinary numbers (ElevenLabs Agents)
   snake("phone_calls"),
   snake("phone_call_settings"),
+  // Meeting providers (Google Meet, Zoom, Teams)
+  snake("meeting_link_settings"),
   // Meetings & calls (Google Calendar, Fathom): each person's connection,
   // the calendar events and the recorded calls read through it
   snake("member_connections"),

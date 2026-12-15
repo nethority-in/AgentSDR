@@ -22,7 +22,7 @@ type RecordAction = (path: string, body?: Data, method?: string, success?: strin
 
 type RecordMeeting = {
   id: string;
-  provider: "calcom" | "google_calendar" | "fathom";
+  provider: "calcom" | "google_calendar" | "fathom" | "google_meet" | "zoom" | "teams";
   status: "booked" | "cancelled";
   startAt: string;
   endAt: string;
@@ -49,7 +49,7 @@ function parseRecordMeetings(list: Data[]): RecordMeeting[] {
     if (!id || !startAt || Number.isNaN(new Date(startAt).getTime())) return [];
     return [{
       id,
-      provider: raw.provider === "google_calendar" || raw.provider === "fathom" ? raw.provider : "calcom",
+      provider: raw.provider === "google_calendar" || raw.provider === "fathom" || raw.provider === "google_meet" || raw.provider === "zoom" || raw.provider === "teams" ? raw.provider : "calcom",
       status: raw.status === "cancelled" ? "cancelled" : "booked",
       startAt,
       endAt: text(raw.endAt) ?? startAt,

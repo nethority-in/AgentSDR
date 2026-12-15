@@ -19,7 +19,7 @@ import { findSentViaUnipile, sendEmailViaUnipile, unipileAccountForSender } from
 import { SEND_ID_HEADER } from "./sendIdHeader";
 export { SEND_ID_HEADER };
 
-async function jwtFor(subject: string, scopes: string[]) {
+export async function jwtFor(subject: string, scopes: string[]) {
   const key = googleServiceAccount(await requirePlatformCredentials("google"));
   return new google.auth.JWT({
     email: key.client_email,
