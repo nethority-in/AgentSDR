@@ -66,6 +66,9 @@ export const SCOPED_TABLES: readonly ScopedTable[] = [
   snake("channel_settings"),
   // Public API keys
   snake("api_keys"),
+  // AI phone calls to ordinary numbers (ElevenLabs Agents)
+  snake("phone_calls"),
+  snake("phone_call_settings"),
   // Meetings & calls (Google Calendar, Fathom): each person's connection,
   // the calendar events and the recorded calls read through it
   snake("member_connections"),

@@ -1101,6 +1101,24 @@ transcription prompt) says they called us; `agentsdrStation.answerCall()`
 arms the hook before pressing Accept, so the agent's microphone and the
 recording work as on a placed call.
 
+## AI phone calls to ordinary numbers (ElevenLabs Agents)
+
+Separate from the WhatsApp calling above: the AI calls a normal phone number
+through ElevenLabs Agents and a Twilio or SIP-trunk number **imported in
+ElevenLabs** (the telephony keys never enter AgentSDR; only the organization's
+`elevenlabs` platform key does). Code in `src/lib/phoneCalls/` (`rules.ts` pure
++ tested, `phoneCalls.server.ts`), tables `phone_calls` and
+`phone_call_settings` (`scripts/create-phone-calls.ts`, scoped, in
+`OWNED_TABLES`). Sidebar Phone → AI phone calls (`/phone-calls`); Settings →
+Phone calls picks the ElevenLabs number, agent name, opening line and extra
+instructions. One phone agent per organization is found by name or created in
+the ElevenLabs account (`ensurePhoneAgent`, μ-law 8 kHz, no client tools); each
+call brings its prompt (`calls/phone-agent-system`, the organization's calling
+instructions) as overrides and is dialed with `POST /v1/convai/twilio/outbound-call`.
+There is no webhook: an open call is refreshed from `GET /v1/convai/conversations/:id`
+whenever the list is read (status, duration, summary, transcript). Not yet:
+CRM records, campaigns, outcomes, call recordings, incoming calls.
+
 ## WhatsApp messaging (Unipile)
 
 Legacy: new numbers are stations (above); Unipile-linked numbers remain only

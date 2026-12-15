@@ -1,0 +1,296 @@
+import "server-only";
+
+import { and, desc, eq } from "drizzle-orm";
+import { db } from "@/lib/db";
+import { api, credentials, type Credentials } from "@/lib/calls/elevenlabs/agent.server";
+import { organizationPhoneCountry } from "@/lib/calls/phone.server";
+import { normalizePhone } from "@/lib/calls/phone";
+import { loadRehearsalContext } from "@/lib/calls/agentContext";
+import { DEFAULT_CALLING_INSTRUCTIONS, fillCallingPlaceholders } from "@/lib/calls/callingInstructions";
+import { DEFAULT_AGENT_NAME } from "@/lib/calls/contract";
+import { CallApiError } from "@/lib/calls/sessions";
+import { renderAiInstructions } from "@/lib/crm/ai/instructions";
+import { getPromptTemplate } from "@/lib/observability/langfuse";
+import { fillPrompt } from "@/lib/prompts/template";
+import { currentOrganizationId, inOrg } from "@/lib/tenancy/scope";
+import { isPhoneCallOpen, phoneCallStatus, transcriptFromConversation } from "./rules";
+import { phoneCallSettings, phoneCalls, type PhoneCallRow, type PhoneCallSettingsRow } from "./schema";
+
+/**
+ * AI phone calls to ordinary phone numbers, through ElevenLabs Agents and a
+ * number imported there (Twilio or a SIP trunk — the telephony keys live in
+ * ElevenLabs, never here). AgentSDR keeps one phone agent per organization in
+ * the connected ElevenLabs account, tells it who it is calling and what to
+ * say per call, asks ElevenLabs to dial, and reads the transcript and summary
+ * back when the call ends (no webhook: an open call is refreshed whenever the
+ * list is read).
+ */
+
+const PHONE_VOICE = "EaBs7G1VibMrNAuz2Na7";
+const PLACEHOLDER_PROMPT = "You are an AI calling agent. Your instructions for each call arrive when the call starts.";
+const SYNC_TTL_MS = 10 * 60 * 1000;
+
+export type ElevenLabsPhoneNumber = { id: string; number: string; label: string; provider: string };
+
+export async function listElevenLabsPhoneNumbers(): Promise<ElevenLabsPhoneNumber[]> {
+  const key = await credentials();
+  const body = await api<unknown>(key, "GET", "/v1/convai/phone-numbers");
+  const list = Array.isArray(body) ? body : [];
+  return (list as Array<Record<string, unknown>>)
+    .filter((item) => typeof item.phone_number_id === "string")
+    .map((item) => ({
+      id: String(item.phone_number_id),
+      number: typeof item.phone_number === "string" ? item.phone_number : "",
+      label: typeof item.label === "string" ? item.label : "",
+      provider: typeof item.provider === "string" ? item.provider : "",
+    }));
+}
+
+export async function getPhoneCallSettings(): Promise<PhoneCallSettingsRow | null> {
+  const [row] = await db.select().from(phoneCallSettings).where(inOrg(phoneCallSettings)).limit(1);
+  return row ?? null;
+}
+
+export type PhoneCallSettingsInput = {
+  phoneNumberId: string | null;
+  agentName: string | null;
+  openingLine: string | null;
+  instructions: string | null;
+};
+
+export async function savePhoneCallSettings(input: PhoneCallSettingsInput): Promise<PhoneCallSettingsRow> {
+  let phoneNumber: string | null = null;
+  if (input.phoneNumberId) {
+    const numbers = await listElevenLabsPhoneNumbers();
+    const chosen = numbers.find((number) => number.id === input.phoneNumberId);
+    if (!chosen) throw new CallApiError(400, "That number is not in your ElevenLabs account");
+    phoneNumber = chosen.number || null;
+  }
+  const clean = (value: string | null, max: number) => value?.trim().slice(0, max) || null;
+  const values = {
+    phoneNumberId: input.phoneNumberId || null,
+    phoneNumber,
+    agentName: clean(input.agentName, 60),
+    openingLine: clean(input.openingLine, 300),
+    instructions: clean(input.instructions, 8000),
+    updatedAt: new Date(),
+  };
+  const [row] = await db
+    .insert(phoneCallSettings)
+    .values({ organizationId: currentOrganizationId(), ...values })
+    .onConflictDoUpdate({ target: phoneCallSettings.organizationId, set: values })
+    .returning();
+  return row;
+}
+
+function agentName(): string {
+  return `AgentSDR · Phone · ${currentOrganizationId().slice(0, 8)}`;
+}
+
+/** Telephony wants 8 kHz μ-law both ways; the prompt, first line and voice come per call as overrides. */
+function phoneAgentConfig() {
+  return {
+    name: agentName(),
+    tags: ["agentsdr", "phone"],
+    conversation_config: {
+      agent: {
+        first_message: "",
+        language: "en",
+        hinglish_mode: true,
+        prompt: {
+          prompt: PLACEHOLDER_PROMPT,
+          llm: "gemini-3.5-flash-lite",
+          temperature: 0.6,
+          built_in_tools: {
+            end_call: { type: "system", name: "end_call", description: "", params: { system_tool_type: "end_call" } },
+            language_detection: { type: "system", name: "language_detection", description: "", params: { system_tool_type: "language_detection" } },
+          },
+        },
+      },
+      language_presets: { hi: { overrides: { agent: { language: "hi" }, tts: { model_id: "eleven_flash_v2_5" } } } },
+      tts: { model_id: "eleven_flash_v2", voice_id: PHONE_VOICE, agent_output_audio_format: "ulaw_8000" },
+      asr: { provider: "scribe_realtime", user_input_audio_format: "ulaw_8000" },
+      turn: { turn_eagerness: "normal" },
+      conversation: { max_duration_seconds: 900 },
+    },
+    platform_settings: {
+      overrides: {
+        conversation_config_override: {
+          agent: { first_message: true, language: true, prompt: { prompt: true } },
+          tts: { voice_id: true },
+        },
+      },
+    },
+  };
+}
+
+const synced = new Map<string, { agentId: string; at: number }>();
+
+/** The organization's phone agent in ElevenLabs: created when missing, brought up to date at most every 10 minutes per process. */
+export async function ensurePhoneAgent(key: Credentials): Promise<string> {
+  const cacheKey = currentOrganizationId();
+  const cached = synced.get(cacheKey);
+  if (cached && Date.now() - cached.at < SYNC_TTL_MS) return cached.agentId;
+  const name = agentName();
+  const config = phoneAgentConfig();
+  const found = await api<{ agents?: { agent_id: string; name: string }[] }>(key, "GET", `/v1/convai/agents?search=${encodeURIComponent(name)}&page_size=20`);
+  const existing = found.agents?.find((agent) => agent.name === name);
+  let agentId: string;
+  if (existing) {
+    await api(key, "PATCH", `/v1/convai/agents/${existing.agent_id}`, config);
+    agentId = existing.agent_id;
+  } else {
+    agentId = (await api<{ agent_id: string }>(key, "POST", "/v1/convai/agents/create", config)).agent_id;
+  }
+  synced.set(cacheKey, { agentId, at: Date.now() });
+  return agentId;
+}
+
+/** The call's system prompt and first line, from the registry prompts and the organization's own instructions. */
+export async function buildPhonePrompt(
+  settings: PhoneCallSettingsRow | null,
+  lead: { name: string | null },
+): Promise<{ system: string; firstMessage: string }> {
+  const name = settings?.agentName || DEFAULT_AGENT_NAME;
+  const firstName = lead.name?.trim().split(/\s+/)[0] ?? "";
+  const [context, system, first] = await Promise.all([
+    loadRehearsalContext(null),
+    getPromptTemplate("calls/phone-agent-system"),
+    getPromptTemplate("calls/phone-first-message"),
+  ]);
+  const calling =
+    renderAiInstructions(context.callingInstructions?.length ? context.callingInstructions : DEFAULT_CALLING_INSTRUCTIONS)
+      ?.split("\n")
+      .map((line) => fillCallingPlaceholders(line, { agentName: name, firstName: firstName || null }))
+      .join("\n") ?? "";
+  return {
+    system: fillPrompt(system.text, {
+      agent_name: name,
+      who: lead.name?.trim() || null,
+      now: context.now ?? null,
+      phone_instructions: settings?.instructions?.trim() || null,
+      calling_instructions: calling || null,
+    }),
+    firstMessage: settings?.openingLine?.trim() ? fillCallingPlaceholders(settings.openingLine, { agentName: name, firstName: firstName || null }) : fillPrompt(first.text, { first_name: firstName || null, agent_name: name }),
+  };
+}
+
+export async function placePhoneCall(input: { to: string; contactName?: string | null; createdBy: string | null }): Promise<PhoneCallRow> {
+  const to = normalizePhone(input.to, await organizationPhoneCountry());
+  if (!to) throw new CallApiError(400, "That is not a valid phone number. Include the country code, like +91 98765 43210");
+  const settings = await getPhoneCallSettings();
+  if (!settings?.phoneNumberId) throw new CallApiError(409, "Choose the number to call from in Settings → Phone calling first");
+  const key = await credentials();
+  const agentId = await ensurePhoneAgent(key);
+  const contactName = input.contactName?.trim() || null;
+  const { system, firstMessage } = await buildPhonePrompt(settings, { name: contactName });
+
+  const [row] = await db
+    .insert(phoneCalls)
+    .values({
+      organizationId: currentOrganizationId(),
+      toNumber: to,
+      contactName,
+      fromPhoneNumberId: settings.phoneNumberId,
+      fromNumber: settings.phoneNumber,
+      createdBy: input.createdBy,
+    })
+    .returning();
+  try {
+    const started = await api<{ success?: boolean; message?: string; conversation_id?: string | null; callSid?: string | null }>(
+      key,
+      "POST",
+      "/v1/convai/twilio/outbound-call",
+      {
+        agent_id: agentId,
+        agent_phone_number_id: settings.phoneNumberId,
+        to_number: to,
+        conversation_initiation_client_data: {
+          conversation_config_override: {
+            agent: { prompt: { prompt: system }, first_message: firstMessage, language: "en" },
+            tts: { voice_id: PHONE_VOICE },
+          },
+        },
+      },
+    );
+    if (started.success === false) throw new CallApiError(424, started.message || "ElevenLabs could not place the call");
+    const [updated] = await db
+      .update(phoneCalls)
+      .set({ conversationId: started.conversation_id ?? null, callSid: started.callSid ?? null, updatedAt: new Date() })
+      .where(and(inOrg(phoneCalls), eq(phoneCalls.id, row.id)))
+      .returning();
+    return updated;
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    await db
+      .update(phoneCalls)
+      .set({ status: "failed", error: message.slice(0, 500), updatedAt: new Date() })
+      .where(and(inOrg(phoneCalls), eq(phoneCalls.id, row.id)));
+    throw error;
+  }
+}
+
+type ConversationDetails = {
+  status?: unknown;
+  transcript?: unknown;
+  metadata?: { call_duration_secs?: unknown } | null;
+  analysis?: { transcript_summary?: unknown } | null;
+};
+
+/** Reads an open call's conversation from ElevenLabs and stores what changed. */
+async function refreshPhoneCall(key: Credentials, row: PhoneCallRow): Promise<PhoneCallRow> {
+  if (!row.conversationId) return row;
+  const details = await api<ConversationDetails>(key, "GET", `/v1/convai/conversations/${encodeURIComponent(row.conversationId)}`);
+  const status = phoneCallStatus(details.status);
+  const duration = details.metadata?.call_duration_secs;
+  const summary = details.analysis?.transcript_summary;
+  const transcript = transcriptFromConversation(details.transcript);
+  const [updated] = await db
+    .update(phoneCalls)
+    .set({
+      status,
+      durationSecs: typeof duration === "number" ? Math.round(duration) : row.durationSecs,
+      summary: typeof summary === "string" && summary.trim() ? summary.trim() : row.summary,
+      transcript: transcript.length ? transcript : row.transcript,
+      updatedAt: new Date(),
+    })
+    .where(and(inOrg(phoneCalls), eq(phoneCalls.id, row.id)))
+    .returning();
+  return updated;
+}
+
+/** The organization's calls, newest first. Open ones are refreshed from ElevenLabs first (a failure leaves them as they were). */
+export async function listPhoneCalls(limit = 50): Promise<PhoneCallRow[]> {
+  const rows = await db.select().from(phoneCalls).where(inOrg(phoneCalls)).orderBy(desc(phoneCalls.createdAt)).limit(limit);
+  const open = rows.filter((row) => isPhoneCallOpen(row.status) && row.conversationId);
+  if (!open.length) return rows;
+  let key: Credentials;
+  try {
+    key = await credentials();
+  } catch {
+    return rows;
+  }
+  const refreshed = new Map<string, PhoneCallRow>();
+  await Promise.all(
+    open.slice(0, 10).map(async (row) => {
+      try {
+        refreshed.set(row.id, await refreshPhoneCall(key, row));
+      } catch (error) {
+        console.warn("[phone-calls] could not refresh", row.id, error instanceof Error ? error.message : error);
+      }
+    }),
+  );
+  return rows.map((row) => refreshed.get(row.id) ?? row);
+}
+
+export async function getPhoneCall(id: string): Promise<PhoneCallRow | null> {
+  const [row] = await db.select().from(phoneCalls).where(and(inOrg(phoneCalls), eq(phoneCalls.id, id))).limit(1);
+  if (!row || !isPhoneCallOpen(row.status) || !row.conversationId) return row ?? null;
+  try {
+    return await refreshPhoneCall(await credentials(), row);
+  } catch {
+    return row;
+  }
+}
+
+

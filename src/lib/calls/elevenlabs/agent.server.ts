@@ -47,15 +47,15 @@ const PLACEHOLDER_PROMPT = "You are an AI calling agent. Your instructions for e
 const STANDARD_LLM = "gemini-3.5-flash-lite";
 const TOOL_NAMES = ["record_outcome", "wait_for_them", "end_call"] as const;
 
-type Credentials = { apiKey: string };
+export type Credentials = { apiKey: string };
 
-async function credentials(): Promise<Credentials> {
+export async function credentials(): Promise<Credentials> {
   const stored = await getPlatformCredentials("elevenlabs");
   if (!stored?.apiKey) throw new CallApiError(409, "Connect ElevenLabs in Settings → AI provider first");
   return { apiKey: stored.apiKey };
 }
 
-async function api<T>(key: Credentials, method: string, path: string, body?: unknown): Promise<T> {
+export async function api<T>(key: Credentials, method: string, path: string, body?: unknown): Promise<T> {
   let response: Response;
   try {
     response = await fetch(`${API}${path}`, {

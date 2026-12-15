@@ -93,3 +93,6 @@ export const cleanDomains = pgTable("clean_domains", {
   emails: text("emails"),
   phones: text("phones"),
 });
+
+// AI phone calls to ordinary phone numbers, through ElevenLabs Agents (src/lib/phoneCalls/).
+export * from "./phoneCalls/schema";

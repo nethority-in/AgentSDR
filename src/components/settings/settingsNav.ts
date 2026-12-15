@@ -12,6 +12,7 @@ import {
   RiListSettingsLine,
   RiLinkedinBoxLine,
   RiMailLine,
+  RiPhoneLine,
   RiPlugLine,
   RiPaletteLine,
   RiPriceTag3Line,
@@ -81,6 +82,7 @@ export const SETTINGS_NAV: { label: string; items: SettingsNavItem[] }[] = [
           { href: "/settings/whatsapp-rules", label: "Sending rules", icon: RiEqualizerLine },
         ],
       },
+      { href: "/settings/phone-calling", label: "Phone calls", icon: RiPhoneLine },
     ],
   },
   {

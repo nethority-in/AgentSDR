@@ -1,0 +1,169 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useState } from "react";
+
+import * as Button from "@/components/alignui/button";
+import * as Input from "@/components/alignui/input";
+import { Callout, Field } from "@/components/settings/SettingsKit";
+
+type NumberOption = { id: string; number: string; label: string; provider: string };
+type Loaded = {
+  connected: boolean;
+  settings: { phoneNumberId: string | null; agentName: string | null; openingLine: string | null; instructions: string | null } | null;
+  numbers: NumberOption[];
+  numbersError: string | null;
+};
+
+/**
+ * Settings → Phone calls: which ElevenLabs number the AI calls from and how it
+ * introduces itself. The telephony keys (Twilio or a SIP trunk) are entered in
+ * ElevenLabs, where the number is imported; only the ElevenLabs key is here.
+ */
+export default function PhoneCallingSettings() {
+  const [loaded, setLoaded] = useState<Loaded | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [saved, setSaved] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [phoneNumberId, setPhoneNumberId] = useState("");
+  const [agentName, setAgentName] = useState("");
+  const [openingLine, setOpeningLine] = useState("");
+  const [instructions, setInstructions] = useState("");
+
+  async function load() {
+    setError(null);
+    try {
+      const response = await fetch("/api/phone-calls/settings", { cache: "no-store" });
+      const data = (await response.json().catch(() => ({}))) as Loaded & { error?: string };
+      if (!response.ok) throw new Error(data.error ?? `Could not load (${response.status})`);
+      setLoaded(data);
+      setPhoneNumberId(data.settings?.phoneNumberId ?? "");
+      setAgentName(data.settings?.agentName ?? "");
+      setOpeningLine(data.settings?.openingLine ?? "");
+      setInstructions(data.settings?.instructions ?? "");
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not load the settings.");
+    }
+  }
+
+  useEffect(() => {
+    // Loads once on mount; the state is set after the fetch answers.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    void load();
+  }, []);
+
+  async function save() {
+    setBusy(true);
+    setError(null);
+    setSaved(false);
+    try {
+      const response = await fetch("/api/phone-calls/settings", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ phoneNumberId: phoneNumberId || null, agentName, openingLine, instructions }),
+      });
+      const data = (await response.json().catch(() => ({}))) as { error?: string };
+      if (!response.ok) throw new Error(data.error ?? `Could not save (${response.status})`);
+      setSaved(true);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not save.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (!loaded) return <p className="text-paragraph-sm text-text-sub-600">{error ?? "Loading…"}</p>;
+
+  if (!loaded.connected) {
+    return (
+      <Callout
+        tone="warning"
+        title="Connect ElevenLabs first"
+        action={
+          <Button.Root asChild variant="primary" mode="filled" size="small">
+            <Link href="/settings/ai">Open AI provider</Link>
+          </Button.Root>
+        }
+      >
+        The AI speaks on phone calls through ElevenLabs Agents. Add your ElevenLabs API key under Settings → AI provider.
+      </Callout>
+    );
+  }
+
+  return (
+    <div className="flex flex-col gap-5">
+      <Callout tone="info" title="How it connects">
+        In ElevenLabs, open Agents → Phone numbers and import your Twilio number (or a SIP trunk). It appears in the list below. The Twilio or SIP
+        keys stay in ElevenLabs; AgentSDR only needs your ElevenLabs key.
+      </Callout>
+
+      <Field
+        label="Call from"
+        htmlFor="phone-number"
+        description={loaded.numbersError ?? (loaded.numbers.length ? "The number leads see when the AI calls." : "No numbers found in your ElevenLabs account yet.")}
+        error={loaded.numbersError}
+      >
+        <select
+          id="phone-number"
+          value={phoneNumberId}
+          onChange={(event) => setPhoneNumberId(event.target.value)}
+          className="h-9 rounded-lg border border-stroke-soft-200 bg-bg-white-0 px-2 text-paragraph-sm text-text-strong-950"
+        >
+          <option value="">Choose a number…</option>
+          {loaded.numbers.map((number) => (
+            <option key={number.id} value={number.id}>
+              {number.number || number.id}
+              {number.label ? ` · ${number.label}` : ""}
+              {number.provider ? ` (${number.provider})` : ""}
+            </option>
+          ))}
+        </select>
+      </Field>
+
+      <Field label="Agent name" htmlFor="agent-name" optional description="What the AI calls itself. Leave empty for the default.">
+        <Input.Root size="small">
+          <Input.Wrapper>
+            <Input.Input id="agent-name" value={agentName} onChange={(event) => setAgentName(event.target.value)} maxLength={60} />
+          </Input.Wrapper>
+        </Input.Root>
+      </Field>
+
+      <Field
+        label="Opening line"
+        htmlFor="opening-line"
+        optional
+        description="Said the moment they pick up. Use {{firstName}} and {{agentName}}. Empty: “Hi, is this <first name>? This is <agent>.”"
+      >
+        <Input.Root size="small">
+          <Input.Wrapper>
+            <Input.Input id="opening-line" value={openingLine} onChange={(event) => setOpeningLine(event.target.value)} maxLength={300} />
+          </Input.Wrapper>
+        </Input.Root>
+      </Field>
+
+      <Field
+        label="Instructions for phone calls"
+        htmlFor="phone-instructions"
+        optional
+        description="What the calls are for: who you are, what you offer, what a good outcome is. Added to your calling instructions (Settings → Instructions → Calling)."
+      >
+        <textarea
+          id="phone-instructions"
+          value={instructions}
+          onChange={(event) => setInstructions(event.target.value)}
+          rows={7}
+          maxLength={8000}
+          className="rounded-lg border border-stroke-soft-200 bg-bg-white-0 p-2.5 text-paragraph-sm text-text-strong-950"
+        />
+      </Field>
+
+      {error && <Callout tone="error">{error}</Callout>}
+      {saved && <Callout tone="success">Saved.</Callout>}
+      <div>
+        <Button.Root variant="primary" mode="filled" size="small" onClick={() => void save()} disabled={busy}>
+          {busy ? "Saving…" : "Save"}
+        </Button.Root>
+      </div>
+    </div>
+  );
+}

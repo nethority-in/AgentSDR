@@ -7180,5 +7180,45 @@ ALTER TABLE ONLY public.whatsapp_messages
     ADD CONSTRAINT whatsapp_messages_crm_message_fk FOREIGN KEY (crm_conversation_message_id) REFERENCES public.crm_conversation_messages(id) ON DELETE SET NULL;
 
 --
+-- Name: phone_calls; Type: TABLE; Schema: public; Owner: -  (scripts/create-phone-calls.ts)
+--
+
+CREATE TABLE IF NOT EXISTS public.phone_calls (
+    organization_id uuid NOT NULL REFERENCES public.organizations(id),
+    id uuid DEFAULT gen_random_uuid() PRIMARY KEY,
+    to_number text NOT NULL,
+    contact_name text,
+    from_phone_number_id text NOT NULL,
+    from_number text,
+    status text DEFAULT 'queued' NOT NULL,
+    conversation_id text,
+    call_sid text,
+    duration_secs integer,
+    summary text,
+    transcript jsonb,
+    error text,
+    created_by uuid REFERENCES public.users(id) ON DELETE SET NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS phone_calls_organization_created_idx ON public.phone_calls USING btree (organization_id, created_at);
+CREATE UNIQUE INDEX IF NOT EXISTS phone_calls_conversation_uq ON public.phone_calls USING btree (conversation_id);
+
+--
+-- Name: phone_call_settings; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE IF NOT EXISTS public.phone_call_settings (
+    organization_id uuid PRIMARY KEY REFERENCES public.organizations(id),
+    phone_number_id text,
+    phone_number text,
+    agent_name text,
+    opening_line text,
+    instructions text,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+--
 -- PostgreSQL database dump complete
 --
