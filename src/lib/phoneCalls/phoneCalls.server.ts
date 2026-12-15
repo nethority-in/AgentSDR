@@ -125,6 +125,10 @@ function phoneAgentConfig(voice: string) {
 }
 
 const synced = new Map<string, { agentId: string; at: number }>();
+const openingLines = new Map<string, string>();
+/** ElevenLabs applies an agent change a moment after it answers; a call placed in that gap can connect to silence and drop. */
+const AGENT_SETTLE_MS = 4000;
+const settle = () => new Promise((resolve) => setTimeout(resolve, AGENT_SETTLE_MS));
 const voices = new Map<string, { voice: string; at: number }>();
 
 /**
@@ -167,6 +171,8 @@ export async function ensurePhoneAgent(key: Credentials, voice: string): Promise
     agentId = (await api<{ agent_id: string }>(key, "POST", "/v1/convai/agents/create", config)).agent_id;
   }
   synced.set(cacheKey, { agentId, at: Date.now() });
+  openingLines.delete(cacheKey);
+  await settle();
   return agentId;
 }
 
@@ -211,9 +217,12 @@ export async function placePhoneCall(input: { to: string; contactName?: string |
   const { system, firstMessage } = await buildPhonePrompt(settings, { name: contactName });
   // The first-message override is a paid ElevenLabs feature, so the opening line
   // is set on the agent itself just before the call (one call at a time per organization).
-  await api(key, "PATCH", `/v1/convai/agents/${agentId}`, {
-    conversation_config: { agent: { first_message: firstMessage?.trim() || "Hello." } },
-  });
+  const opening = firstMessage?.trim() || "Hello.";
+  if (openingLines.get(currentOrganizationId()) !== opening) {
+    await api(key, "PATCH", `/v1/convai/agents/${agentId}`, { conversation_config: { agent: { first_message: opening } } });
+    openingLines.set(currentOrganizationId(), opening);
+    await settle();
+  }
 
   const [row] = await db
     .insert(phoneCalls)
