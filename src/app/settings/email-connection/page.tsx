@@ -6,7 +6,7 @@ export const dynamic = "force-dynamic";
 export default function Page() {
   return (
     <ConnectionSettingsPage
-      platforms={[{ platform: "google" }]}
+      platforms={[{ platform: "google" }, { platform: "mailjet" }]}
       comingSoon={[
         {
           name: "Microsoft Outlook",
@@ -16,7 +16,7 @@ export default function Page() {
         },
       ]}
       title="Email connection"
-      description="The Google Workspace service account that sends and reads Gmail for every mailbox in Email → Accounts. Microsoft Outlook is coming soon."
+      description="Google Workspace (a service account that sends and reads Gmail) or Mailjet (one verified sender address, sending through its API). Gmail, Outlook and IMAP accounts can also be linked through Unipile, connected under Settings → LinkedIn → Connection. Microsoft Outlook through Azure is coming soon."
     />
   );
 }

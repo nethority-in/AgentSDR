@@ -16,6 +16,7 @@ export async function verifyPlatformCredentials<K extends PlatformKey>(
 ): Promise<void> {
   if (key === "unipile") return verifyUnipile(credentials as PlatformCredentials["unipile"]);
   if (key === "google") return verifyGoogle(credentials as PlatformCredentials["google"]);
+  if (key === "mailjet") return verifyMailjet(credentials as PlatformCredentials["mailjet"]);
   if (key === "r2") return verifyR2(credentials as PlatformCredentials["r2"]);
   if (key === "gologin") return verifyGoLogin(credentials as PlatformCredentials["gologin"]);
   if (key === "calcom") return verifyCalcom(credentials as PlatformCredentials["calcom"]);
@@ -38,6 +39,32 @@ async function verifyUnipile({ baseUrl, apiKey }: PlatformCredentials["unipile"]
     throw new Error("Unipile rejected the access token");
   }
   if (!response.ok) throw new Error(`Unipile answered ${response.status}`);
+}
+
+/**
+ * GET /v3/REST/sender lists the account's senders: 401 for wrong keys. An
+ * address is allowed when it is a sender itself or its whole domain is
+ * (Mailjet lists that as "*@domain").
+ */
+async function verifyMailjet({ apiKey, secretKey, fromEmail }: PlatformCredentials["mailjet"]): Promise<void> {
+  const lookup = async (email: string) => {
+    let response: Response;
+    try {
+      response = await fetch(`https://api.mailjet.com/v3/REST/sender?Email=${encodeURIComponent(email)}`, {
+        headers: { Authorization: `Basic ${Buffer.from(`${apiKey}:${secretKey}`).toString("base64")}`, accept: "application/json" },
+        signal: AbortSignal.timeout(15_000),
+      });
+    } catch {
+      throw new Error("Could not reach Mailjet");
+    }
+    if (response.status === 401 || response.status === 403) throw new Error("Mailjet rejected the API key or secret key");
+    if (!response.ok) throw new Error(`Mailjet answered ${response.status}`);
+    const body = (await response.json().catch(() => null)) as { Data?: Array<{ Status?: string }> } | null;
+    return body?.Data?.[0] ?? null;
+  };
+  const sender = (await lookup(fromEmail)) ?? (await lookup(`*@${fromEmail.split("@")[1]}`));
+  if (!sender) throw new Error(`${fromEmail} is not a sender in this Mailjet account. Add and verify it under Senders & domains first`);
+  if (sender.Status && sender.Status !== "Active") throw new Error(`${fromEmail} is not verified in Mailjet yet (status: ${sender.Status})`);
 }
 
 async function verifyGoLogin({ apiToken }: PlatformCredentials["gologin"]): Promise<void> {

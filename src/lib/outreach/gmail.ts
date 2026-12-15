@@ -13,6 +13,7 @@ import { googleServiceAccount } from "@/lib/platform/clients";
 import type { EmailAddress } from "@/lib/email/recipients";
 import { parseAddressHeader } from "./addressHeader";
 import { EmailSendError } from "./sendErrors";
+import { findSentViaMailjet, isMailjetSender, sendEmailViaMailjet } from "./mailjetEmail";
 import { findSentViaUnipile, sendEmailViaUnipile, unipileAccountForSender } from "./unipileEmail";
 
 import { SEND_ID_HEADER } from "./sendIdHeader";
@@ -148,6 +149,7 @@ export async function sendEmail(params: SendEmailParams): Promise<SendEmailResul
   // through its Unipile account instead (unipileEmail.ts).
   const unipileAccount = await unipileAccountForSender(from);
   if (unipileAccount) return sendEmailViaUnipile(unipileAccount, params);
+  if (await isMailjetSender(from)) return sendEmailViaMailjet(params);
 
   // Each phase fails differently for the caller (sendErrors.ts): before the
   // send request nothing can have reached Gmail; during it, maybe.
@@ -226,6 +228,7 @@ export async function findSentMessage(
 ): Promise<SentMessage | null> {
   const unipileAccount = await unipileAccountForSender(from);
   if (unipileAccount) return findSentViaUnipile(await requirePlatformCredentials("unipile"), unipileAccount, search);
+  if (await isMailjetSender(from)) return findSentViaMailjet(search);
   const auth = await jwtFor(from, ["https://www.googleapis.com/auth/gmail.readonly"]);
   const gmail = google.gmail({ version: "v1", auth });
   // Two minutes of slack for clock skew between this server and Gmail.

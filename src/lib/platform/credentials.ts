@@ -166,6 +166,7 @@ export async function savePlatformIntegration(key: PlatformKey, input: Record<st
   if (missing) throw new Error(`${missing.label} is required`);
   // Unipile's webhook secret is ours to make: nobody should have to invent one.
   if (key === "unipile" && !merged.notifySecret) merged.notifySecret = randomBytes(32).toString("base64url");
+  if (key === "mailjet" && !merged.inboundSecret) merged.inboundSecret = randomBytes(32).toString("base64url");
 
   const credentials = normalize(key, merged);
   await verifyPlatformCredentials(key, credentials);
@@ -307,6 +308,21 @@ function normalize<K extends PlatformKey>(key: K, raw: Record<string, string>): 
       clientEmail: text("clientEmail"),
       privateKey: text("privateKey"),
       gmailWatchTopic: text("gmailWatchTopic"),
+    };
+    return value as PlatformCredentials[K];
+  }
+  if (key === "mailjet") {
+    const email = (name: string) => text(name).toLowerCase();
+    const address = /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/;
+    if (!address.test(email("fromEmail"))) throw new Error("From email must be an email address");
+    if (email("replyToEmail") && !address.test(email("replyToEmail"))) throw new Error("Reply-To must be an email address");
+    const value: PlatformCredentials["mailjet"] = {
+      apiKey: text("apiKey"),
+      secretKey: text("secretKey"),
+      fromEmail: email("fromEmail"),
+      fromName: text("fromName"),
+      replyToEmail: email("replyToEmail"),
+      inboundSecret: text("inboundSecret"),
     };
     return value as PlatformCredentials[K];
   }

@@ -2,6 +2,7 @@ import { and, eq, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { mailboxes, outreachCampaigns } from "./schema";
 import { testMailboxConnection } from "./gmail";
+import { ensureMailjetMailbox } from "./mailjetEmail";
 import { syncUnipileMailboxes } from "./unipileMailboxes";
 import { channelRules } from "@/lib/channels/rules.server";
 import { mailboxHoursFromWeekly } from "./workingHours";
@@ -117,6 +118,14 @@ export async function connectMailbox(input: {
 export async function retestMailbox(id: string): Promise<ConnectMailboxResult> {
   const mailbox = await getMailbox(id);
   if (!mailbox) return { ok: false, error: "mailbox not found" };
+  if (mailbox.provider === "mailjet") {
+    try {
+      await ensureMailjetMailbox();
+    } catch (err) {
+      return { ok: false, error: err instanceof Error ? err.message : String(err) };
+    }
+    return { ok: true, mailboxId: id, status: "connected" };
+  }
   if (mailbox.provider === "unipile") {
     // Its account lives in Unipile: re-reading the workspace refreshes its status.
     try {

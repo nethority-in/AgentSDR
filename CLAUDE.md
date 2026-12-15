@@ -270,6 +270,20 @@ campaigns (`scripts/create-referral-campaigns.ts`) are Urgent.
 `scripts/e2e/campaign-priority.ts` and `campaign-priority-api.ts` prove it on
 a disposable database.
 
+## Email: Google, Unipile or Mailjet, per mailbox
+
+(Mailjet, added later: a platform integration `mailjet` — API key, secret key,
+`fromEmail` (MAILJET_FROM_EMAIL), `fromName`, optional Reply-To and a generated
+inbound secret — stored per organization like the others, never read from env.
+It is one verified sender, so one mailbox with `provider = 'mailjet'`
+(`ensureMailjetMailbox`, "Add Mailjet sender as mailbox"). `sendEmail` /
+`findSentMessage` route to `mailjetEmail.ts` (Send API v3.1; the send id is the
+CustomID and part of our own Message-ID). Replies need Mailjet's Parse API
+pointed at `/api/webhooks/mailjet-inbound?org=&secret=` (public in `proxy.ts`,
+secret-checked); without a Reply-To on a parsed domain a Mailjet mailbox only
+sends. The mailbox page's toggle chooses between the Unipile and Mailjet add
+flows; mailboxes of every provider work side by side.)
+
 ## Email: Google or Unipile, per mailbox
 
 A mailbox (`outreach_mailboxes`) is reached one of two ways, its `provider`:

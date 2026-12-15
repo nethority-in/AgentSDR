@@ -1,4 +1,6 @@
 import AddMailboxButton from "@/components/outreach/AddMailboxButton";
+import EmailProviderToggle, { type EmailProviderOption } from "@/components/outreach/EmailProviderToggle";
+import MailjetMailboxPanel from "@/components/outreach/MailjetMailboxPanel";
 import UnipileMailboxButton from "@/components/outreach/UnipileMailboxButton";
 import { Suspense } from "react";
 import { isPlatformConnected } from "@/lib/platform/credentials";
@@ -20,19 +22,36 @@ async function Mailboxes() {
   return <MailboxesPageClient mailboxes={mailboxes} sendGapMinutes={rules.sendGapMinutes} />;
 }
 
-/** Which ways of adding a mailbox this organization has set up: Google Workspace, Unipile, or both. */
+/** Which ways of adding a mailbox this organization has set up: Google Workspace, Unipile and/or Mailjet (a toggle between those two). */
 async function MailboxActions() {
   const ctx = await requirePageOrgContext();
-  const [google, unipile] = await runInOrganization(ctx.organizationId, () =>
-    Promise.all([isPlatformConnected("google"), isPlatformConnected("unipile")]),
+  const [google, unipile, mailjet] = await runInOrganization(ctx.organizationId, () =>
+    Promise.all([isPlatformConnected("google"), isPlatformConnected("unipile"), isPlatformConnected("mailjet")]),
   );
-  return (
-    <div className="flex flex-wrap items-center gap-2">
-      {unipile && (
+  const options: EmailProviderOption[] = [];
+  if (unipile) {
+    options.push({
+      key: "unipile",
+      label: "Unipile",
+      hint: "Link a Gmail, Outlook or IMAP account; replies arrive automatically.",
+      panel: (
         <Suspense fallback={null}>
           <UnipileMailboxButton />
         </Suspense>
-      )}
+      ),
+    });
+  }
+  if (mailjet) {
+    options.push({
+      key: "mailjet",
+      label: "Mailjet",
+      hint: "Send from your verified Mailjet address. Replies need Mailjet's Parse API (see the webhook URL).",
+      panel: <MailjetMailboxPanel />,
+    });
+  }
+  return (
+    <div className="flex flex-wrap items-start gap-3">
+      {options.length > 0 && <EmailProviderToggle options={options} />}
       {google && <AddMailboxButton />}
     </div>
   );
@@ -42,14 +61,14 @@ export default function EmailAccountsPage() {
   return (
     <SettingsPage
       title="Email accounts"
-      description="The mailboxes outreach campaigns send from: Google Workspace addresses, or Gmail, Outlook and IMAP accounts linked through Unipile."
+      description="The mailboxes outreach campaigns send from: Google Workspace addresses, or Gmail, Outlook and IMAP accounts linked through Unipile, or one verified Mailjet sender."
       actions={
-        <RequiresPlatform platform="google" or="unipile" fallback={null}>
+        <RequiresPlatform platform="google" or={["unipile", "mailjet"]} fallback={null}>
           <MailboxActions />
         </RequiresPlatform>
       }
     >
-      <RequiresPlatform platform="google" or="unipile">
+      <RequiresPlatform platform="google" or={["unipile", "mailjet"]}>
         <Mailboxes />
       </RequiresPlatform>
     </SettingsPage>

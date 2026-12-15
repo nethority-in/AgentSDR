@@ -37,6 +37,7 @@ const PUBLIC = [
   // The single messaging webhook AgentSDR registers; routes to the two above.
   "/api/webhooks/unipile-message",
   "/api/webhooks/unipile-email",
+  "/api/webhooks/mailjet-inbound",
   // Cal.com bookings for AI calling campaigns; checks the organization's
   // webhook secret (x-cal-signature-256) itself. See aiCampaigns/booking.ts.
   "/api/webhooks/calcom",

@@ -1,0 +1,32 @@
+import { NextRequest, NextResponse } from "next/server";
+import { runInOrganization } from "@/lib/tenancy/scope";
+import { safeEqual } from "@/lib/linkedin/organizations.server";
+import { serializeError } from "@/lib/linkedin/serializeError";
+import { getPlatformCredentials } from "@/lib/platform/credentials";
+import { handleMailjetInboundWebhook } from "@/lib/outreach/mailjetEmailInbound";
+
+/**
+ * POST /api/webhooks/mailjet-inbound?org=…&secret=… — the URL of a Mailjet
+ * Parse API route: replies to the integration's Reply-To address arrive here.
+ * Public in proxy.ts, so it checks the secret itself against the one stored
+ * with the organization's Mailjet integration.
+ */
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export async function POST(req: NextRequest) {
+  const organizationId = req.nextUrl.searchParams.get("org") ?? "";
+  const provided = req.nextUrl.searchParams.get("secret") ?? "";
+  if (!UUID.test(organizationId) || !provided) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  const stored = await runInOrganization(organizationId, async () => (await getPlatformCredentials("mailjet"))?.inboundSecret ?? null);
+  if (!stored || !safeEqual(stored, provided)) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+
+  const payload = await req.json().catch(() => null);
+  if (!payload || typeof payload !== "object") return NextResponse.json({ error: "invalid body" }, { status: 400 });
+  try {
+    const outcome = await runInOrganization(organizationId, () => handleMailjetInboundWebhook(payload as Record<string, unknown>));
+    return NextResponse.json({ ok: true, outcome });
+  } catch (err) {
+    console.error(`[mailjet-inbound] ${serializeError(err)}`);
+    return NextResponse.json({ ok: false, error: serializeError(err) }, { status: 500 });
+  }
+}

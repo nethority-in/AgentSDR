@@ -17,7 +17,7 @@ import { organizations } from "@/lib/auth/schema";
 export type MailboxStatus = "connecting" | "connected" | "failed" | "disabled";
 
 /** How a mailbox is reached: our Google service account, or an account linked through Unipile. */
-export type MailboxProvider = "google" | "unipile";
+export type MailboxProvider = "google" | "unipile" | "mailjet";
 
 export type WorkingDay = { enabled: boolean; from: string; to: string }; // from/to as "HH:mm" 24h
 

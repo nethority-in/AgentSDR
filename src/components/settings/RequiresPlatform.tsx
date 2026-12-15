@@ -30,7 +30,7 @@ export async function RequiresPlatform({
 }: {
   platform: PlatformKey;
   /** Another integration that serves the same feature (email runs on Google or Unipile); either one unlocks it. */
-  or?: PlatformKey;
+  or?: PlatformKey | PlatformKey[];
   settingsHref?: string;
   guideHref?: string;
   children: ReactNode;
@@ -42,7 +42,12 @@ export async function RequiresPlatform({
   const ctx = await requirePageOrgContext();
   const connected = await runInOrganization(
     ctx.organizationId,
-    async () => (await isPlatformConnected(platform)) || (or ? await isPlatformConnected(or) : false),
+    async () => {
+      for (const key of [platform, ...(Array.isArray(or) ? or : or ? [or] : [])]) {
+        if (await isPlatformConnected(key)) return true;
+      }
+      return false;
+    },
   );
   if (connected) return <>{children}</>;
   if (fallback !== undefined) return <>{fallback}</>;

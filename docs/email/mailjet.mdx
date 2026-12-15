@@ -1,0 +1,27 @@
+---
+title: "Email through Mailjet"
+description: "Send campaign and CRM email through Mailjet, from one verified sender address."
+---
+
+Mailjet is an alternative to Google Workspace and Unipile. It **sends** email through Mailjet's API from one verified address; replies need one extra step.
+
+## Connect
+
+1. In Mailjet, copy the **API key** and **Secret key** (Account settings → REST API → API Key Management).
+2. Under **Senders & domains**, add and verify the address you want to send from.
+3. In AgentSDR open **Settings → Email → Connection**, find **Mailjet**, and enter the API key, secret key, From email and From name. AgentSDR checks them with one call to Mailjet.
+4. Open **Settings → Email → Mailboxes**, choose **Mailjet** in the toggle and click **Add Mailjet sender as mailbox**.
+
+## Receive replies
+
+Mailjet does not give AgentSDR an inbox. To get replies into **Action required**:
+
+1. In Mailjet, set up the **Parse API** for a domain you control (it needs MX records).
+2. Enter an address on that domain as **Reply-To address** on the Mailjet integration. Every email now carries it.
+3. On the Mailboxes page click **Reply webhook URL** and use it as the Parse API route's URL.
+
+Without this, Mailjet mailboxes send but replies go to the From address and AgentSDR does not see them.
+
+## Limits
+
+Daily limit and sending hours work like any mailbox. One Mailjet integration is one sender address.

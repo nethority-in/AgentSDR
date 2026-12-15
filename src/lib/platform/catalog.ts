@@ -16,7 +16,7 @@
 
 import { docsPageUrl } from "@/lib/support";
 
-export type PlatformKey = "unipile" | "google" | "r2" | "gologin" | "calcom" | "langfuse" | "elevenlabs";
+export type PlatformKey = "unipile" | "google" | "mailjet" | "r2" | "gologin" | "calcom" | "langfuse" | "elevenlabs";
 
 /** The decrypted credential object stored for each platform. */
 export type PlatformCredentials = {
@@ -37,6 +37,19 @@ export type PlatformCredentials = {
     privateKey: string;
     /** Pub/Sub topic Gmail publishes new-mail notifications to. Empty means replies are not picked up. */
     gmailWatchTopic: string;
+  };
+  mailjet: {
+    /** Mailjet API key (Account settings → API key management). */
+    apiKey: string;
+    secretKey: string;
+    /** The verified sender address every campaign email goes out from (MAIL_FROM_EMAIL). */
+    fromEmail: string;
+    /** The sender's display name (MAIL_FROM_NAME). */
+    fromName: string;
+    /** Optional: an address on a domain Mailjet's Parse API receives for; set as Reply-To so replies reach AgentSDR. */
+    replyToEmail: string;
+    /** Secret on the inbound-parse webhook URL. Generated on first save. */
+    inboundSecret: string;
   };
   r2: {
     accountId: string;
@@ -232,6 +245,74 @@ export const PLATFORM_INTEGRATIONS: readonly PlatformIntegration[] = [
     },
   },
   {
+    key: "mailjet",
+    name: "Mailjet",
+    description: "Sends campaign and CRM email through Mailjet's Send API from one verified sender address. An alternative to Google Workspace and Unipile for email.",
+    enables: ["Email campaigns sent through Mailjet", "CRM email replies sent through Mailjet"],
+    websiteUrl: "https://www.mailjet.com",
+    iconUrl: "https://www.google.com/s2/favicons?domain=mailjet.com&sz=64",
+    docsUrl: "https://dev.mailjet.com/email/guides/send-api-v31/",
+    setupSteps: [
+      "In Mailjet, open Account settings → REST API → API Key Management (Master API Key & Sub API key) and copy the API key and Secret key.",
+      "Open Senders & domains and add (and verify) the address you want to send from. Mailjet refuses any address it has not verified.",
+      "Paste the keys, the sender address and the sender name below and save. AgentSDR checks the keys with one call to Mailjet.",
+      "To receive replies: add a domain in Mailjet's Parse API, set its MX records, and paste the address replies should go to under Reply-To address. Then add the webhook URL shown after saving as the parse route's URL.",
+    ],
+    fields: [
+      {
+        key: "apiKey",
+        label: "API key (MAILJET_API_KEY)",
+        help: "Mailjet → Account settings → REST API → API Key Management.",
+        inputType: "text",
+        required: true,
+        secret: false,
+      },
+      {
+        key: "secretKey",
+        label: "Secret key (MAILJET_SECRET_KEY)",
+        help: "Shown next to the API key in Mailjet. Keep it private.",
+        inputType: "password",
+        required: true,
+        secret: true,
+      },
+      {
+        key: "fromEmail",
+        label: "From email (MAIL_FROM_EMAIL)",
+        placeholder: "hello@yourdomain.com",
+        help: "A sender address you verified in Mailjet (Senders & domains).",
+        inputType: "text",
+        required: true,
+        secret: false,
+      },
+      {
+        key: "fromName",
+        label: "From name (MAIL_FROM_NAME)",
+        placeholder: "Kuldeep from Nethority",
+        help: "Shown as the sender's name in the recipient's inbox.",
+        inputType: "text",
+        required: false,
+        secret: false,
+      },
+      {
+        key: "replyToEmail",
+        label: "Reply-To address (optional)",
+        placeholder: "replies@parse.yourdomain.com",
+        help: "An address on a domain you set up under Mailjet's Parse API. Replies to it reach AgentSDR; without it Mailjet only sends and replies go to the From address.",
+        inputType: "text",
+        required: false,
+        secret: false,
+      },
+      {
+        key: "inboundSecret",
+        label: "Inbound webhook secret",
+        help: "Leave empty: AgentSDR generates one and builds the Parse API webhook URL with it.",
+        inputType: "password",
+        required: false,
+        secret: true,
+      },
+    ],
+  },
+  {
     key: "r2",
     name: "Cloudflare R2",
     description: "Stores WhatsApp call recordings and contact photos.",
@@ -425,6 +506,7 @@ export const OPENROUTER_ICON_URL = "/Integrations - Icon/openrouter.svg";
  */
 export const PLATFORM_SETTINGS_HREF: Record<PlatformKey, string> = {
   google: "/settings/email-connection",
+  mailjet: "/settings/email-connection",
   unipile: "/settings/linkedin-connection",
   r2: "/settings/whatsapp-connection",
   gologin: "/settings/whatsapp-connection",
@@ -436,6 +518,7 @@ export const PLATFORM_SETTINGS_HREF: Record<PlatformKey, string> = {
 /** Where that page sits in the Settings sidebar, for messages. */
 export const PLATFORM_SETTINGS_LABEL: Record<PlatformKey, string> = {
   google: "Settings → Email → Connection",
+  mailjet: "Settings → Email → Connection",
   unipile: "Settings → LinkedIn → Connection",
   r2: "Settings → WhatsApp → Integrations",
   gologin: "Settings → WhatsApp → Integrations",
