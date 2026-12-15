@@ -367,6 +367,19 @@ export async function recordOwnCalcomBooking(recordId: string, event: CalcomBook
   });
 }
 
+/**
+ * A lead booking or moving a time themselves on AgentSDR's own booking page
+ * (src/lib/booking/): the meeting is recorded and the record moves to Meeting
+ * Booked with the reply drafted, exactly like a booking arriving from Cal.com's
+ * webhook. Runs in the organization's scope; the record is locked here.
+ */
+export async function recordPublicBooking(recordId: string, event: CalcomBookingEvent, provider: CrmMeetingProvider): Promise<CrmMeetingEventResult> {
+  return withCrmTransaction(async (tx) => {
+    const record = await lockCrmRecord(tx, recordId);
+    return applyBooked(tx, record, event, WEBHOOK_EVENT, provider);
+  });
+}
+
 // --- Google Calendar events -------------------------------------------------------
 
 export type CalendarMeetingResult = {

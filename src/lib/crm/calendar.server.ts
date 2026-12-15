@@ -152,7 +152,7 @@ async function freeSlots(access: CalendarAccess, timeZone: string, now: Date): P
  * of the organization already booked. A provider that cannot be asked throws,
  * so no time is offered blind (the caller writes the draft without a calendar).
  */
-async function providerFreeSlots(
+export async function providerFreeSlots(
   host: ProviderHost,
   settings: Awaited<ReturnType<typeof getMeetingLinkSettings>>,
   timeZone: string,
@@ -208,19 +208,30 @@ async function performProviderAction(
     attendeeName: input.name && input.name !== "Guest" ? input.name : null,
   };
   // A move makes a new meeting (a new link) and removes the old one; a booking tries the providers in the organization's order.
-  const hosts = plan.hosts.length ? plan.hosts : connected;
+  const { host, created } = await createMeetingWithFallback(plan.hosts.length ? plan.hosts : connected, details);
+  if (plan.from) {
+    const oldHost = connected.find((candidate) => candidate.provider === plan.from!.provider);
+    if (oldHost) await cancelProviderMeeting(oldHost, plan.from.externalId).catch((error) => console.warn(`[crm-calendar] could not remove the moved meeting: ${error instanceof Error ? error.message : String(error)}`));
+  }
+  return {
+    booking: { uid: providerBookingUid(host.provider, created.id), start: details.startAt, end: details.endAt, meetingUrl: created.joinUrl },
+    provider: host.provider,
+  };
+}
+
+/**
+ * Creates the meeting on the first provider (the organization's order) that
+ * can; the next one is tried when one fails. Shared by a draft's booking and
+ * the public booking page (src/lib/booking/).
+ */
+export async function createMeetingWithFallback(
+  hosts: readonly ProviderHost[],
+  details: Parameters<typeof createProviderMeeting>[1],
+): Promise<{ host: ProviderHost; created: Awaited<ReturnType<typeof createProviderMeeting>> }> {
   let lastError: unknown = null;
   for (const host of hosts) {
     try {
-      const created = await createProviderMeeting(host, details);
-      if (plan.from) {
-        const oldHost = connected.find((candidate) => candidate.provider === plan.from!.provider);
-        if (oldHost) await cancelProviderMeeting(oldHost, plan.from.externalId).catch((error) => console.warn(`[crm-calendar] could not remove the moved meeting: ${error instanceof Error ? error.message : String(error)}`));
-      }
-      return {
-        booking: { uid: providerBookingUid(host.provider, created.id), start: details.startAt, end: details.endAt, meetingUrl: created.joinUrl },
-        provider: host.provider,
-      };
+      return { host, created: await createProviderMeeting(host, details) };
     } catch (error) {
       lastError = error;
       console.warn(`[crm-calendar] ${MEETING_PROVIDER_LABELS[host.provider]} could not create the meeting${hosts.length > 1 ? "; trying the next provider" : ""}: ${error instanceof Error ? error.message : String(error)}`);

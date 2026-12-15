@@ -1120,6 +1120,18 @@ stored with `provider` google_meet / zoom / teams and `provider_booking_uid`
 one; a cancel deletes it. With none on, Cal.com works exactly as before. A lead
 booking themselves still needs a booking page (Cal.com or a pasted link).
 
+**The booking page** (`src/lib/booking/`, public `/book/<code>`, `/api/book/<code>`;
+both public in `proxy.ts`, the booking code is the credential). When a meeting
+provider is on and connected (and `BETTER_AUTH_URL` is set), `{{booking_link}}`
+resolves to this page, not Cal.com (`ownBookingPageEnabled`, `bookingLink.ts`);
+the code is the record's `booking_code`, unique across organizations, so it
+finds the organization (`findTarget`, deliberately unscoped) and the page runs
+in `runInOrganization`. It offers only `providerFreeSlots` (the organization's
+hours minus the host's busy time and booked meetings), accepts only a start it
+offers, books one at a time per organization, creates the meeting with
+`createMeetingWithFallback` (shared with a draft's booking) and records it with
+`recordPublicBooking` (Meeting Booked, reply drafted). Rate limited in memory.
+
 ## AI phone calls to ordinary numbers (ElevenLabs Agents)
 
 Separate from the WhatsApp calling above: the AI calls a normal phone number

@@ -7,6 +7,7 @@ import { CrmConfigurationValidationError, assertExactKeys, assertObject, crmConf
 import { ensureCrmDefaults } from "@/lib/crm/defaults";
 import { requireCrmMutationContext } from "@/lib/crm/http";
 import { crmSettings } from "@/lib/crm/schema";
+import { ownBookingPageEnabled } from "@/lib/booking/enabled.server";
 import { runInOrganization } from "@/lib/tenancy/scope";
 
 /**
@@ -23,7 +24,8 @@ export async function GET(request: NextRequest) {
   try {
     return await withOrgContext(request, async () => {
       const { pipelineId } = await ensureCrmDefaults();
-      return Response.json(await readBookingUrl(pipelineId));
+      // True when Google Meet, Zoom or Teams are on and connected: {{booking_link}} is then AgentSDR's own page.
+      return Response.json({ ...(await readBookingUrl(pipelineId)), ownBookingPage: await ownBookingPageEnabled() });
     });
   } catch (error) {
     return crmConfigurationErrorResponse(error);

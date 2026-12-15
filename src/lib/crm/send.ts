@@ -1,3 +1,4 @@
+import { isAgentSdrBookingLink } from "@/lib/booking/rules";
 import { and, asc, desc, eq, inArray, isNull, ne, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { inboxContacts, inboxMessages } from "@/lib/inbox/schema";
@@ -459,7 +460,7 @@ async function finishSuccessfulSend(
     }
     // Counted by what went out: the record's code in the sent body, whether
     // it came from {{booking_link}} or a pasted link that was given the code.
-    if (record.bookingCode && prepared.request.bodyText.includes(`metadata[c]=${record.bookingCode}`)) {
+    if (record.bookingCode && (prepared.request.bodyText.includes(`metadata[c]=${record.bookingCode}`) || isAgentSdrBookingLink(prepared.request.bodyText, record.bookingCode))) {
       await recordBookingLinkSentInTransaction(tx, record.id, now);
     }
     const { message } = await insertConversationMessageInTransaction(tx, {

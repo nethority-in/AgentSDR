@@ -77,12 +77,14 @@ function BookingLinkSection() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [justSaved, setJustSaved] = useState(false);
+  const [ownPage, setOwnPage] = useState(false);
 
   useEffect(() => {
     let live = true;
-    crmFetch<{ bookingUrl?: string | null }>("/settings/booking-link")
+    crmFetch<{ bookingUrl?: string | null; ownBookingPage?: boolean }>("/settings/booking-link")
       .then((result) => {
         if (!live) return;
+        setOwnPage(Boolean(result.ownBookingPage));
         const url = result.bookingUrl ?? null;
         setSaved(url);
         setValue(url ?? "");
@@ -130,8 +132,13 @@ function BookingLinkSection() {
           <p className="text-paragraph-sm text-text-sub-600">Loading…</p>
         ) : (
           <>
-            <BookingLinkField label="Booking page" value={value} onChange={(next) => { setValue(next); setJustSaved(false); }} />
-            {!saved && (
+            {ownPage && (
+              <Callout tone="info">
+                A meeting provider (Google Meet, Zoom or Teams) is on, so {BOOKING_LINK_TOKEN} becomes AgentSDR&apos;s own booking page: the lead picks one of your real free times and the meeting is created on your provider. The Cal.com page below is used only if you turn the providers off (Settings → Meeting links).
+              </Callout>
+            )}
+            <BookingLinkField label="Cal.com booking page" value={value} onChange={(next) => { setValue(next); setJustSaved(false); }} />
+            {!saved && !ownPage && (
               <Callout tone="warning">
                 No booking link is set, so messages containing {BOOKING_LINK_TOKEN} cannot be sent until it is.
               </Callout>

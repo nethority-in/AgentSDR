@@ -1,3 +1,4 @@
+import { ownBookingPageEnabled } from "@/lib/booking/enabled.server";
 import { and, asc, count, desc, eq, inArray, isNull } from "drizzle-orm";
 import { messageParticipants } from "./participants";
 import { PERSON_RECIPIENTS, resolveDraftRecipients, type DraftRecipients } from "./draftRecipients";
@@ -220,7 +221,7 @@ async function loadDraftSubject(
     },
     stageChange: stageMove,
     instructions: formatAiInstructions(settings?.draftInstructions),
-    bookingLink: Boolean(settings?.bookingUrl?.trim()),
+    bookingLink: Boolean(settings?.bookingUrl?.trim()) || await ownBookingPageEnabled(),
     sender,
     now,
     meeting,

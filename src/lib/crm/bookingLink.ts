@@ -13,6 +13,7 @@ import "server-only";
  */
 import { and, eq, sql } from "drizzle-orm";
 import { bookingLinkFor, newBookingCode } from "@/lib/calls/aiCampaigns/engineRules";
+import { ownBookingLink, ownBookingPageEnabled } from "@/lib/booking/enabled.server";
 import { isUniqueViolation } from "@/lib/whatsapp/messages";
 import { inOrg } from "@/lib/tenancy/scope";
 import {
@@ -99,8 +100,18 @@ export async function resolveBookingLinkInTransaction(
       used: true,
     };
   }
+  // Google Meet, Zoom or Teams make the meetings: the link is AgentSDR's own booking page (src/lib/booking/).
+  if (await ownBookingPageEnabled()) {
+    const code = await crmBookingCodeInTransaction(tx, input.recordId);
+    const link = ownBookingLink(code)!;
+    return {
+      bodyText: replaceBookingLinkToken(input.bodyText, link),
+      bodyHtml: input.bodyHtml === null ? null : replaceBookingLinkTokenInHtml(input.bodyHtml, link),
+      used: true,
+    };
+  }
   if (!bookingUrl) {
-    throw new CrmConflictError(`Set your booking link in CRM settings before sending a message with ${BOOKING_LINK_TOKEN}`);
+    throw new CrmConflictError(`Set your booking link in CRM settings, or turn on a meeting provider in Settings → Meeting links, before sending a message with ${BOOKING_LINK_TOKEN}`);
   }
   const code = await crmBookingCodeInTransaction(tx, input.recordId);
   const link = bookingLinkFor(bookingUrl, code);

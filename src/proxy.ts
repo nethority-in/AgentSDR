@@ -29,6 +29,10 @@ const PUBLIC = [
   "/api/outreach/mailboxes/watch",
   "/unsubscribe",
   "/api/outreach/unsubscribe",
+  // AgentSDR's own booking page, opened from a lead's {{booking_link}}; the
+  // booking code in the address is its credential (src/lib/booking/).
+  "/book/",
+  "/api/book/",
   "/api/webhooks/connection-accepted",
   "/api/webhooks/message-received",
   "/api/webhooks/unipile-account",

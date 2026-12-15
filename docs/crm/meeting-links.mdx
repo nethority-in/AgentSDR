@@ -22,3 +22,20 @@ Open **Settings → Meeting links**.
 
 ## What the AI offers
 The free times a lead can pick are your bookable hours (default Monday to Friday, 10:00 to 18:00) minus the host's busy time and meetings already booked. Change the hours, days and meeting length on the same page.
+
+## The booking page (`{{booking_link}}` without Cal.com)
+
+With a provider on and connected, `{{booking_link}}` in a CRM message becomes
+AgentSDR's own page, `<your address>/book/<the lead's code>`. The lead sees
+only what you configured: your bookable hours minus the host's real calendar
+and the meetings already booked, in their own time zone. They pick a time and
+the meeting is created on your first working provider, in your order (Google
+Meet, Zoom or Teams); the invite goes to their email, the record moves to
+Meeting Booked and the confirmation reply is drafted, as with a Cal.com
+booking. A lead who already has a meeting moves it. With every provider off,
+`{{booking_link}}` is the Cal.com page as before (Settings → Lead categories →
+Booking link).
+
+The page needs the deployment's public address (`BETTER_AUTH_URL`). A lead with
+no email on file is asked for one. A time is accepted only if it is one the
+page offers at that moment, so two leads cannot take the same slot.
