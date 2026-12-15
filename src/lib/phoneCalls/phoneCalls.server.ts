@@ -116,7 +116,7 @@ function phoneAgentConfig(voice: string) {
     platform_settings: {
       overrides: {
         conversation_config_override: {
-          agent: { first_message: true, language: true, prompt: { prompt: true } },
+          agent: { language: true, prompt: { prompt: true } },
           tts: { voice_id: true },
         },
       },
@@ -209,6 +209,11 @@ export async function placePhoneCall(input: { to: string; contactName?: string |
   const agentId = await ensurePhoneAgent(key, voice);
   const contactName = input.contactName?.trim() || null;
   const { system, firstMessage } = await buildPhonePrompt(settings, { name: contactName });
+  // The first-message override is a paid ElevenLabs feature, so the opening line
+  // is set on the agent itself just before the call (one call at a time per organization).
+  await api(key, "PATCH", `/v1/convai/agents/${agentId}`, {
+    conversation_config: { agent: { first_message: firstMessage?.trim() || "Hello." } },
+  });
 
   const [row] = await db
     .insert(phoneCalls)
@@ -236,7 +241,7 @@ export async function placePhoneCall(input: { to: string; contactName?: string |
         to_number: to,
         conversation_initiation_client_data: {
           conversation_config_override: {
-            agent: { prompt: { prompt: system }, first_message: firstMessage, language: "en" },
+            agent: { prompt: { prompt: system }, language: "en" },
             tts: { voice_id: voice },
           },
         },
