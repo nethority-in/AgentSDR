@@ -94,7 +94,7 @@ function phoneAgentConfig(voice: string) {
     tags: ["agentsdr", "phone"],
     conversation_config: {
       agent: {
-        first_message: "",
+        first_message: "Hello.",
         language: "en",
         hinglish_mode: true,
         prompt: {
