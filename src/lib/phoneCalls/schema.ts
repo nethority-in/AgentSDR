@@ -33,6 +33,8 @@ export const phoneCalls = pgTable(
     transcript: jsonb("transcript").$type<PhoneCallTranscriptTurn[]>(),
     /** Set when the agent handed the call to the sales team: 'transferred', or 'failed' when nobody picked up. */
     transferStatus: text("transfer_status").$type<"transferred" | "failed">(),
+    /** The call-back (phone_call_callbacks) this call was placed for; null otherwise. */
+    callbackId: uuid("callback_id"),
     error: text("error"),
     /** The campaign and lead this call was placed for (phone_call_campaigns); null for a call placed by hand. */
     campaignId: uuid("campaign_id"),
@@ -63,6 +65,12 @@ export const phoneCallSettings = pgTable("phone_call_settings", {
   voiceId: text("voice_id"),
   /** The sales team's number (E.164) the agent may hand a call to; null = no hand-off. */
   transferNumber: text("transfer_number"),
+  /** When a hand-off fails and a person approves the follow-up: minutes until the AI calls back, tries, and the hours and days it may call. */
+  callbackDelayMinutes: integer("callback_delay_minutes").notNull().default(15),
+  callbackMaxAttempts: integer("callback_max_attempts").notNull().default(2),
+  callbackHoursStart: text("callback_hours_start").notNull().default("10:00"),
+  callbackHoursEnd: text("callback_hours_end").notNull().default("18:00"),
+  callbackWeekdays: integer("callback_weekdays").array().notNull().default([1, 2, 3, 4, 5]),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
@@ -133,3 +141,40 @@ export const phoneCallCampaignLeads = pgTable(
 
 export type PhoneCampaignRow = typeof phoneCallCampaigns.$inferSelect;
 export type PhoneCampaignLeadRow = typeof phoneCallCampaignLeads.$inferSelect;
+
+export type PhoneCallbackStatus = "pending" | "approved" | "calling" | "done" | "declined" | "gave_up";
+
+/**
+ * A person who said yes to talking to the sales team on an AI phone call that
+ * could not be connected. A person approves it (pending → approved with a
+ * time); the AI then calls them back and tries the hand-off again
+ * (src/lib/phoneCalls/callbacks.server.ts). scripts/add-phone-call-callbacks.ts.
+ */
+export const phoneCallCallbacks = pgTable(
+  "phone_call_callbacks",
+  {
+    organizationId: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id),
+    id: uuid("id").primaryKey().defaultRandom(),
+    phone: text("phone").notNull(),
+    name: text("name"),
+    /** The call whose hand-off failed; one call-back per call. */
+    sourceCallId: uuid("source_call_id").notNull(),
+    status: text("status").notNull().default("pending").$type<PhoneCallbackStatus>(),
+    /** When the AI may call back (set at approval). */
+    dueAt: timestamp("due_at", { withTimezone: true }),
+    attempts: integer("attempts").notNull().default(0),
+    lastCallId: uuid("last_call_id"),
+    /** What the first call was about, for the person approving and for the call-back. */
+    summary: text("summary"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("phone_call_callbacks_source_uq").on(t.sourceCallId),
+    index("phone_call_callbacks_organization_idx").on(t.organizationId, t.status, t.dueAt),
+  ],
+);
+
+export type PhoneCallbackRow = typeof phoneCallCallbacks.$inferSelect;

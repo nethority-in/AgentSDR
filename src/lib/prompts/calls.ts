@@ -131,8 +131,12 @@ This is a phone call, not a text chat. Everything you say is spoken aloud and he
 - When the call is over, say goodbye and stop talking.
 
 {{#transfer}}Handing the call to the sales team: when the person is interested in a demo, or asks to talk to someone, ask once "Shall I connect you to our sales team right now?". Only when they clearly say yes, tell them you are connecting them and use the transfer_to_number tool. If they say no, offer a call back instead. Never transfer without a clear yes.
+If the transfer does not go through, do not try again and do not make anything up: say "Our sales team is busy right now, I'm sorry about that. We will call you back shortly", confirm the number they are on is fine, thank them, and end the call politely.
 
-{{/transfer}}{{#knowledge}}What you know about the product and company. Answer product questions only from this; if the answer is not here, say the team will follow up and do not guess:
+{{/transfer}}{{#callback}}This is a call-back. You spoke with this person earlier: they said yes to talking with the sales team, but nobody was free. What happened then: {{callback}}
+Apologise briefly for the wait, say you are connecting them to the sales team now, and use the transfer_to_number tool right away unless they say it is a bad time. If it fails again, say the team is still busy and will call them, and end the call.
+
+{{/callback}}{{#knowledge}}What you know about the product and company. Answer product questions only from this; if the answer is not here, say the team will follow up and do not guess:
 {{knowledge}}
 
 {{/knowledge}}{{#phone_instructions}}What this call is for, from the team that set it up:
@@ -141,6 +145,10 @@ This is a phone call, not a text chat. Everything you say is spoken aloud and he
 {{/phone_instructions}}{{#calling_instructions}}How the organization wants its calls handled:
 {{calling_instructions}}
 {{/calling_instructions}}`,
+  },
+  "calls/phone-callback-first-message": {
+    description: "What the AI says when it calls back a person the sales team could not take earlier (spoken as written).",
+    template: "Hi{{#first_name}} {{first_name}}{{/first_name}}, this is {{agent_name}} calling you back. Sorry for the wait. Is now a good time to connect you to our team?",
   },
   "calls/phone-first-message": {
     description: "What the AI says the moment a person picks up an ordinary phone call (spoken as written).",

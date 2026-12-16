@@ -43,6 +43,7 @@ export async function PUT(request: NextRequest) {
     const body = (await readCrmJson(request)) as Record<string, unknown> | null;
     if (!body || typeof body !== "object") throw new CallApiError(400, "Invalid request body");
     const text = (value: unknown) => (typeof value === "string" ? value : null);
+    const count = (value: unknown) => (typeof value === "number" && Number.isFinite(value) ? Math.round(value) : undefined);
     return await runInOrganization(ctx.organizationId, async () =>
       Response.json({
         settings: await savePhoneCallSettings({
@@ -52,6 +53,11 @@ export async function PUT(request: NextRequest) {
           instructions: text(body.instructions),
           voiceId: text(body.voiceId),
           transferNumber: text(body.transferNumber),
+          callbackDelayMinutes: count(body.callbackDelayMinutes),
+          callbackMaxAttempts: count(body.callbackMaxAttempts),
+          callbackHoursStart: text(body.callbackHoursStart) ?? undefined,
+          callbackHoursEnd: text(body.callbackHoursEnd) ?? undefined,
+          callbackWeekdays: Array.isArray(body.callbackWeekdays) ? body.callbackWeekdays.map(Number) : undefined,
         }),
       }),
     );

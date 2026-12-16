@@ -15,6 +15,8 @@ import { renderAiInstructions } from "@/lib/crm/ai/instructions";
 import { getPromptTemplate } from "@/lib/observability/langfuse";
 import { fillPrompt } from "@/lib/prompts/template";
 import { currentOrganizationId, inOrg } from "@/lib/tenancy/scope";
+import { CALLBACK_DEFAULTS, callbackSettingsError } from "./callbackRules";
+import { queueCallbackForCall } from "./callbacks.server";
 import { isPhoneCallOpen, phoneCallStatus, transcriptFromConversation, transferFromConversation } from "./rules";
 import { phoneCallSettings, phoneCalls, type PhoneCallRow, type PhoneCallSettingsRow } from "./schema";
 
@@ -73,6 +75,11 @@ export type PhoneCallSettingsInput = {
   instructions: string | null;
   voiceId?: string | null;
   transferNumber?: string | null;
+  callbackDelayMinutes?: number;
+  callbackMaxAttempts?: number;
+  callbackHoursStart?: string;
+  callbackHoursEnd?: string;
+  callbackWeekdays?: number[];
 };
 
 export async function savePhoneCallSettings(input: PhoneCallSettingsInput): Promise<PhoneCallSettingsRow> {
@@ -89,6 +96,15 @@ export async function savePhoneCallSettings(input: PhoneCallSettingsInput): Prom
     transferNumber = normalizePhone(input.transferNumber, await organizationPhoneCountry());
     if (!transferNumber) throw new CallApiError(400, "The sales team number is not a valid phone number. Include the country code, like +91 98765 43210");
   }
+  const callback = {
+    delayMinutes: input.callbackDelayMinutes ?? CALLBACK_DEFAULTS.delayMinutes,
+    maxAttempts: input.callbackMaxAttempts ?? CALLBACK_DEFAULTS.maxAttempts,
+    hoursStart: input.callbackHoursStart ?? CALLBACK_DEFAULTS.hoursStart,
+    hoursEnd: input.callbackHoursEnd ?? CALLBACK_DEFAULTS.hoursEnd,
+    weekdays: [...new Set(input.callbackWeekdays ?? CALLBACK_DEFAULTS.weekdays)].sort(),
+  };
+  const callbackError = callbackSettingsError(callback);
+  if (callbackError) throw new CallApiError(400, callbackError);
   const voiceId = clean(input.voiceId ?? null, 80);
   if (voiceId && !(await listElevenLabsVoices()).some((voice) => voice.id === voiceId)) throw new CallApiError(400, "That voice is not in your ElevenLabs account");
   const values = {
@@ -99,6 +115,11 @@ export async function savePhoneCallSettings(input: PhoneCallSettingsInput): Prom
     instructions: clean(input.instructions, 8000),
     voiceId,
     transferNumber,
+    callbackDelayMinutes: callback.delayMinutes,
+    callbackMaxAttempts: callback.maxAttempts,
+    callbackHoursStart: callback.hoursStart,
+    callbackHoursEnd: callback.hoursEnd,
+    callbackWeekdays: callback.weekdays,
     updatedAt: new Date(),
   };
   const [row] = await db
@@ -231,6 +252,7 @@ export async function ensurePhoneAgent(key: Credentials, voice: string, transfer
 export async function buildPhonePrompt(
   settings: PhoneCallSettingsRow | null,
   lead: { name: string | null },
+  callback: { summary: string | null } | null = null,
 ): Promise<{ system: string; firstMessage: string }> {
   const name = settings?.agentName || DEFAULT_AGENT_NAME;
   const firstName = lead.name?.trim().split(/\s+/)[0] ?? "";
@@ -252,15 +274,18 @@ export async function buildPhonePrompt(
       who: lead.name?.trim() || null,
       now: context.now ?? null,
       transfer: settings?.transferNumber ? "yes" : null,
+      callback: callback ? callback.summary?.trim() || "They agreed to speak with the sales team, but nobody was free." : null,
       knowledge: knowledge.length ? knowledge.map((document) => `## ${document.title}\n${document.content}`).join("\n") : null,
       phone_instructions: settings?.instructions?.trim() || null,
       calling_instructions: calling || null,
     }),
-    firstMessage: settings?.openingLine?.trim() ? fillCallingPlaceholders(settings.openingLine, { agentName: name, firstName: firstName || null }) : fillPrompt(first.text, { first_name: firstName || null, agent_name: name }),
+    firstMessage: callback
+      ? fillPrompt((await getPromptTemplate("calls/phone-callback-first-message")).text, { first_name: firstName || null, agent_name: name })
+      : settings?.openingLine?.trim() ? fillCallingPlaceholders(settings.openingLine, { agentName: name, firstName: firstName || null }) : fillPrompt(first.text, { first_name: firstName || null, agent_name: name }),
   };
 }
 
-export async function placePhoneCall(input: { to: string; contactName?: string | null; createdBy: string | null; campaign?: { id: string; leadId: string } }): Promise<PhoneCallRow> {
+export async function placePhoneCall(input: { to: string; contactName?: string | null; createdBy: string | null; campaign?: { id: string; leadId: string }; callback?: { id: string; summary: string | null } }): Promise<PhoneCallRow> {
   const to = normalizePhone(input.to, await organizationPhoneCountry());
   if (!to) throw new CallApiError(400, "That is not a valid phone number. Include the country code, like +91 98765 43210");
   const settings = await getPhoneCallSettings();
@@ -269,7 +294,7 @@ export async function placePhoneCall(input: { to: string; contactName?: string |
   const voice = await phoneVoice(key, settings.voiceId);
   const agentId = await ensurePhoneAgent(key, voice, settings.transferNumber);
   const contactName = input.contactName?.trim() || null;
-  const { system, firstMessage } = await buildPhonePrompt(settings, { name: contactName });
+  const { system, firstMessage } = await buildPhonePrompt(settings, { name: contactName }, input.callback ?? null);
   // The first-message override is a paid ElevenLabs feature, so the opening line
   // is set on the agent itself just before the call (one call at a time per organization).
   const opening = firstMessage?.trim() || "Hello.";
@@ -289,6 +314,7 @@ export async function placePhoneCall(input: { to: string; contactName?: string |
       fromNumber: settings.phoneNumber,
       campaignId: input.campaign?.id ?? null,
       campaignLeadId: input.campaign?.leadId ?? null,
+      callbackId: input.callback?.id ?? null,
       createdBy: input.createdBy,
     })
     .returning();
@@ -355,6 +381,10 @@ async function refreshPhoneCall(key: Credentials, row: PhoneCallRow): Promise<Ph
     })
     .where(and(inOrg(phoneCalls), eq(phoneCalls.id, row.id)))
     .returning();
+  // A hand-off that did not go through becomes a follow-up for a person to approve.
+  if (updated.transferStatus === "failed" && row.transferStatus !== "failed") {
+    await queueCallbackForCall(updated).catch((error) => console.warn("[phone-calls] could not queue the follow-up:", error instanceof Error ? error.message : error));
+  }
   return updated;
 }
 

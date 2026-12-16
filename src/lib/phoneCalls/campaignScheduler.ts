@@ -4,6 +4,7 @@
  * but two ticking instances would still race for the one open call slot).
  * Overlapping ticks are skipped and errors are logged, never thrown.
  */
+import { runPhoneCallbackTick } from "./callbackEngine";
 import { runPhoneCampaignTick } from "./campaignEngine";
 
 const TICK_INTERVAL_MS = Number(process.env.PHONE_CAMPAIGN_TICK_INTERVAL_MS ?? 20_000);
@@ -16,6 +17,12 @@ async function safeTick() {
   if (tickRunning) return;
   tickRunning = true;
   try {
+    // Approved follow-ups first: a person is waiting for them.
+    const callbacks = await runPhoneCallbackTick().catch((error) => {
+      console.error("[phoneCalls/callbackEngine] tick threw:", error);
+      return null;
+    });
+    if (callbacks && (callbacks.placed > 0 || callbacks.settled > 0)) console.log("[phoneCalls/callbackEngine] tick:", callbacks);
     const result = await runPhoneCampaignTick();
     tickCount += 1;
     if (result.placed > 0 || result.settled > 0 || result.failed > 0 || tickCount % 30 === 0) {

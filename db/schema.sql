@@ -7197,6 +7197,7 @@ CREATE TABLE IF NOT EXISTS public.phone_calls (
     summary text,
     transcript jsonb,
     transfer_status text,
+    callback_id uuid,
     error text,
     campaign_id uuid,
     campaign_lead_id uuid,
@@ -7221,8 +7222,35 @@ CREATE TABLE IF NOT EXISTS public.phone_call_settings (
     instructions text,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
     voice_id text,
-    transfer_number text
+    transfer_number text,
+    callback_delay_minutes integer DEFAULT 15 NOT NULL,
+    callback_max_attempts integer DEFAULT 2 NOT NULL,
+    callback_hours_start text DEFAULT '10:00' NOT NULL,
+    callback_hours_end text DEFAULT '18:00' NOT NULL,
+    callback_weekdays integer[] DEFAULT '{1,2,3,4,5}' NOT NULL
 );
+
+--
+-- Name: phone_call_callbacks; Type: TABLE; Schema: public; Owner: -  (scripts/add-phone-call-callbacks.ts)
+--
+
+CREATE TABLE IF NOT EXISTS public.phone_call_callbacks (
+    organization_id uuid NOT NULL REFERENCES public.organizations(id),
+    id uuid DEFAULT gen_random_uuid() PRIMARY KEY,
+    phone text NOT NULL,
+    name text,
+    source_call_id uuid NOT NULL,
+    status text DEFAULT 'pending' NOT NULL,
+    due_at timestamp with time zone,
+    attempts integer DEFAULT 0 NOT NULL,
+    last_call_id uuid,
+    summary text,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS phone_call_callbacks_source_uq ON public.phone_call_callbacks USING btree (source_call_id);
+CREATE INDEX IF NOT EXISTS phone_call_callbacks_organization_idx ON public.phone_call_callbacks USING btree (organization_id, status, due_at);
 
 --
 -- Name: phone_call_campaigns; Type: TABLE; Schema: public; Owner: -  (scripts/add-phone-call-campaigns.ts)
