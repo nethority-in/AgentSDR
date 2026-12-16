@@ -7244,6 +7244,9 @@ CREATE TABLE IF NOT EXISTS public.phone_call_callbacks (
     due_at timestamp with time zone,
     attempts integer DEFAULT 0 NOT NULL,
     last_call_id uuid,
+    person_id uuid,
+    crm_record_id uuid,
+    crm_task_id uuid,
     summary text,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL

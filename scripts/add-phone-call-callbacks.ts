@@ -9,6 +9,8 @@
  *   to approve; once approved the AI calls back at `due_at`.
  * - phone_call_settings: the follow-up rules (delay, tries, hours, days).
  * - phone_calls.callback_id: the call-back a call was placed for.
+ * - phone_call_callbacks.person_id / crm_record_id / crm_task_id: the CRM person, record
+ *   and Action required task of the follow-up (crmFollowUp.server.ts).
  *
  * Additive and re-runnable: every statement is guarded.
  */
@@ -37,6 +39,10 @@ const STATEMENTS = [
   `ALTER TABLE phone_call_settings ADD COLUMN IF NOT EXISTS callback_hours_end text NOT NULL DEFAULT '18:00'`,
   `ALTER TABLE phone_call_settings ADD COLUMN IF NOT EXISTS callback_weekdays integer[] NOT NULL DEFAULT '{1,2,3,4,5}'`,
   `ALTER TABLE phone_calls ADD COLUMN IF NOT EXISTS callback_id uuid`,
+  // The CRM person, record and Action required task made for the follow-up.
+  `ALTER TABLE phone_call_callbacks ADD COLUMN IF NOT EXISTS person_id uuid`,
+  `ALTER TABLE phone_call_callbacks ADD COLUMN IF NOT EXISTS crm_record_id uuid`,
+  `ALTER TABLE phone_call_callbacks ADD COLUMN IF NOT EXISTS crm_task_id uuid`,
 ];
 
 async function main() {

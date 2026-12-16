@@ -7,8 +7,8 @@ import PhoneCampaigns from "./PhoneCampaigns";
 import PhoneFollowUps from "./PhoneFollowUps";
 
 /** AI phone calls: one call now, or a campaign over a list of numbers. */
-export default function PhoneCallsTabs({ ready, canSetUp }: { ready: boolean; canSetUp: boolean }) {
-  const [tab, setTab] = useState<"now" | "campaigns" | "followups">("now");
+export default function PhoneCallsTabs({ ready, canSetUp, initialTab = "now" }: { ready: boolean; canSetUp: boolean; initialTab?: "now" | "campaigns" | "followups" }) {
+  const [tab, setTab] = useState<"now" | "campaigns" | "followups">(initialTab);
   const [open, setOpen] = useState(0);
   return (
     <div className="flex flex-col gap-6">

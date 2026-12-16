@@ -8,6 +8,7 @@ import { runInOrganization, inOrg } from "@/lib/tenancy/scope";
 import { withinCallingHours } from "./campaignRules";
 import { outcomeAfterCallback } from "./callbackRules";
 import { callbackSettingsOf } from "./callbacks.server";
+import { openCallThemYourselfTask } from "./crmFollowUp.server";
 import { getPhoneCall, getPhoneCallSettings, placePhoneCall } from "./phoneCalls.server";
 import { isPhoneCallOpen } from "./rules";
 import { phoneCallCallbacks, phoneCalls, type PhoneCallbackRow } from "./schema";
@@ -77,6 +78,8 @@ async function finish(callback: PhoneCallbackRow, transferStatus: "transferred" 
     .update(phoneCallCallbacks)
     .set({ status: outcome.status, dueAt: outcome.dueAt, summary: summary ?? callback.summary, updatedAt: new Date() })
     .where(and(inOrg(phoneCallCallbacks), eq(phoneCallCallbacks.id, callback.id), eq(phoneCallCallbacks.status, "calling")));
+  // Out of tries: a person has to call them, and it is on their desk in Action required again.
+  if (outcome.status === "gave_up") await openCallThemYourselfTask(callback);
 }
 
 async function settleCallbacks(): Promise<number> {

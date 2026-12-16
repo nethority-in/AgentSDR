@@ -5,6 +5,7 @@ import { db } from "@/lib/db";
 import { channelRules } from "@/lib/channels/rules.server";
 import { CallApiError } from "@/lib/calls/sessions";
 import { currentOrganizationId, inOrg } from "@/lib/tenancy/scope";
+import { completeCallbackTask, linkCallbackToCrm } from "./crmFollowUp.server";
 import { callbackDueAt, callbackSettingsError, type CallbackSettings } from "./callbackRules";
 import { phoneCallCallbacks, phoneCallSettings, type PhoneCallRow, type PhoneCallbackRow, type PhoneCallSettingsRow } from "./schema";
 
@@ -34,7 +35,7 @@ export { callbackSettingsError };
 /** A call whose hand-off failed is queued for a person to approve. One per call; a call-back's own failure is the engine's business, not a new item. */
 export async function queueCallbackForCall(call: PhoneCallRow): Promise<void> {
   if (call.callbackId || call.transferStatus !== "failed") return;
-  await db
+  const [created] = await db
     .insert(phoneCallCallbacks)
     .values({
       organizationId: currentOrganizationId(),
@@ -43,7 +44,10 @@ export async function queueCallbackForCall(call: PhoneCallRow): Promise<void> {
       sourceCallId: call.id,
       summary: call.summary,
     })
-    .onConflictDoNothing();
+    .onConflictDoNothing()
+    .returning();
+  // New: the person and the Action required task in the CRM (best effort).
+  if (created) await linkCallbackToCrm(created);
 }
 
 export async function listCallbacks(): Promise<PhoneCallbackRow[]> {
@@ -70,6 +74,7 @@ export async function approveCallback(id: string, at: Date | null): Promise<Phon
     .where(and(inOrg(phoneCallCallbacks), eq(phoneCallCallbacks.id, id), inArray(phoneCallCallbacks.status, ["pending", "gave_up"])))
     .returning();
   if (!updated) throw new CallApiError(409, "This follow-up changed. Reload and try again");
+  await completeCallbackTask(row, `Approved: the AI calls back at ${dueAt.toISOString()}`);
   return updated;
 }
 
@@ -81,5 +86,6 @@ export async function declineCallback(id: string): Promise<PhoneCallbackRow> {
     .set({ status: "declined", dueAt: null, updatedAt: new Date() })
     .where(and(inOrg(phoneCallCallbacks), eq(phoneCallCallbacks.id, id)))
     .returning();
+  await completeCallbackTask(row, "Declined: no call-back");
   return updated;
 }

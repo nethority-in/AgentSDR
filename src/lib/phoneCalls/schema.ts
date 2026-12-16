@@ -166,6 +166,10 @@ export const phoneCallCallbacks = pgTable(
     dueAt: timestamp("due_at", { withTimezone: true }),
     attempts: integer("attempts").notNull().default(0),
     lastCallId: uuid("last_call_id"),
+    /** The CRM person and record made for the follow-up, and its open Action required task (crmFollowUp.server.ts). */
+    personId: uuid("person_id"),
+    crmRecordId: uuid("crm_record_id"),
+    crmTaskId: uuid("crm_task_id"),
     /** What the first call was about, for the person approving and for the call-back. */
     summary: text("summary"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),

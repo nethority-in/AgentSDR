@@ -1152,8 +1152,19 @@ whenever the list is read (status, duration, summary, transcript). **Campaigns**
 production only, `PAUSE_PHONE_CAMPAIGNS`): pasted numbers, calling hours, a gap,
 tries and a retry wait; one call at a time per organization, a number claimed
 (`calling`, attempts + 1) before it is dialed, settled by `outcomeAfterCall`
-(`campaignRules.ts`, pure). Not yet: CRM records, outcomes on the CRM, call
-recordings, incoming calls.
+(`campaignRules.ts`, pure). **Hand-off and follow-ups**: the phone prompt carries the
+"always include" Knowledge documents; Settings → Phone calls picks the voice and a
+sales-team number (`transfer_to_number` tool on the agent, asked only after a clear
+yes). A hand-off that fails (`phone_calls.transfer_status`, read from the
+conversation's tool results) tells the person the team is busy and queues a
+`phone_call_callbacks` row (`callbacks.server.ts`, `scripts/add-phone-call-callbacks.ts`)
+and, in the CRM, a Person (found by number), their record and an open task
+(`crmFollowUp.server.ts`) so it is in Action required. A person approves it
+(Phone calls → Follow-ups, with an optional time) or declines; approval completes the
+task and `callbackEngine.ts` (the campaign tick) calls back inside the Settings'
+call-back hours, up to the configured tries, then opens a "call them yourself" task.
+Delay, tries, hours and days are `phone_call_settings.callback_*`. Not yet: call
+recordings, incoming calls, approving from the Action required row itself.
 
 ## WhatsApp messaging (Unipile)
 
