@@ -5,6 +5,8 @@ import { RequiresPlatform } from "@/components/settings/RequiresPlatform";
 import { AccountsClient } from "@/components/linkedin/AccountsClient";
 import { ConnectAccountButton, HostedAuthReturn } from "@/components/linkedin/HostedAuth";
 import { requirePageOrgContext } from "@/lib/auth/context";
+import { listOrgMembers } from "@/lib/auth/members";
+import { isOrgAdmin } from "@/lib/linkedin/senderPolicy.server";
 import { runInOrganization } from "@/lib/tenancy/scope";
 import { loadConnectedAccounts } from "@/lib/linkedin/connectedAccounts.server";
 import { channelRules } from "@/lib/channels/rules.server";
@@ -15,8 +17,8 @@ export const metadata = { title: "LinkedIn accounts" };
 
 async function Accounts() {
   const ctx = await requirePageOrgContext();
-  const [{ accountRows, sentTodayMap, pendingLeadsMap }, rules] = await runInOrganization(ctx.organizationId, () =>
-    Promise.all([loadConnectedAccounts(), channelRules("linkedin")]),
+  const [{ accountRows, sentTodayMap, pendingLeadsMap }, rules, members] = await runInOrganization(ctx.organizationId, () =>
+    Promise.all([loadConnectedAccounts(), channelRules("linkedin"), listOrgMembers()]),
   );
 
   return (
@@ -27,6 +29,9 @@ async function Accounts() {
 
       <AccountsClient
         accounts={accountRows}
+        members={members.map((member) => ({ userId: member.userId, name: member.name }))}
+        canAssign={isOrgAdmin(ctx)}
+        currentUserId={ctx.userId}
         sentTodayMap={sentTodayMap}
         pendingLeadsMap={pendingLeadsMap}
         inviteLimits={{ premium: rules.invitesPerDayPremium, free: rules.invitesPerDayFree }}

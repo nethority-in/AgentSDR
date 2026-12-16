@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { senderIdsError } from "@/lib/linkedin/senderPolicy.server";
 import { withLinkedinOrg } from "@/lib/linkedin/organizations.server";
 import { and, count, desc, eq, inArray, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
@@ -156,7 +157,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
 }
 
 export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  return withLinkedinOrg(req, async () => {
+  return withLinkedinOrg(req, async (ctx) => {
     const { id } = await params;
     try {
       const { name, description, linkedinAccountIds, status, priority, invitationMessage, acceptanceMessage, followUp1Message, followUp2Message, followUp3Message } = await req.json();
@@ -213,6 +214,9 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
         : null;
 
       if (ids?.length) {
+        const current = (await db.select({ id: campaignAccounts.linkedinAccountId }).from(campaignAccounts).where(eq(campaignAccounts.campaignId, id))).map((row) => row.id);
+        const senderError = await senderIdsError(ctx, ids, current);
+        if (senderError) return NextResponse.json({ ok: false, error: senderError }, { status: 403 });
         const found = await db.select({ id: linkedInAccounts.id }).from(linkedInAccounts).where(and(inOrg(linkedInAccounts), inArray(linkedInAccounts.id, ids)));
         if (found.length !== ids.length) {
           return NextResponse.json({ ok: false, error: "One or more LinkedIn senders no longer exist" }, { status: 400 });

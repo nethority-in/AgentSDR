@@ -82,7 +82,10 @@ export type TimeZoneRule = Common & { kind: "timezone"; default: string };
 /** A time of day, "HH:mm", 24-hour. */
 export type ClockRule = Common & { kind: "time"; default: string };
 
-export type Rule = NumberRule | RangeRule | HoursRule | CountryRule | TimeZoneRule | ClockRule;
+/** An on/off choice. */
+export type ToggleRule = Common & { kind: "toggle"; default: boolean };
+
+export type Rule = NumberRule | RangeRule | HoursRule | CountryRule | TimeZoneRule | ClockRule | ToggleRule;
 
 export const CHANNEL_RULES = {
   email: [
@@ -133,6 +136,13 @@ export const CHANNEL_RULES = {
     },
   ],
   linkedin: [
+    {
+      key: "membersOwnAccountsOnly",
+      kind: "toggle",
+      label: "Members send only from their own LinkedIn",
+      help: "When on, a team member can choose only the LinkedIn accounts they connected themselves for their campaigns. Owners and admins can always choose any account. Off: everyone can choose any account.",
+      default: false,
+    },
     {
       key: "invitesPerDayPremium",
       kind: "number",
@@ -396,6 +406,7 @@ type ValueOf<R> = R extends { kind: "number" } ? number
   : R extends { kind: "country" } ? string
   : R extends { kind: "timezone" } ? string
   : R extends { kind: "time" } ? string
+  : R extends { kind: "toggle" } ? boolean
   : never;
 export type ChannelRuleValues<C extends Channel> = {
   [R in (typeof CHANNEL_RULES)[C][number] as R["key"]]: ValueOf<R>;
@@ -472,6 +483,8 @@ export function ruleError(rule: Rule, value: unknown): string | null {
       return typeof value === "string" && value !== "" && isTimeZone(value) ? null : `${rule.label}: unknown time zone`;
     case "time":
       return typeof value === "string" && HHMM.test(value) ? null : `${rule.label}: times must look like 09:00`;
+    case "toggle":
+      return typeof value === "boolean" ? null : `${rule.label} must be on or off`;
   }
 }
 

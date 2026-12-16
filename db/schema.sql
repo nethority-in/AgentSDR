@@ -874,7 +874,8 @@ CREATE TABLE public."LinkedInAccount" (
     "nextAllowedRun" timestamp(3) without time zone,
     "searchLeadsToday" integer DEFAULT 0 NOT NULL,
     "organizationId" uuid NOT NULL,
-    "dailyInviteLimit" integer
+    "dailyInviteLimit" integer,
+    "connectedByUserId" uuid REFERENCES public.users(id) ON DELETE SET NULL
 );
 
 --

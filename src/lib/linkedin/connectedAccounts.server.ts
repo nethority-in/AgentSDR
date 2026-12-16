@@ -3,6 +3,7 @@ import "server-only";
 import { and, count, desc, eq, exists, gte, isNotNull, isNull, lt, notExists, or, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { campaignAccounts, campaigns as campaignsTable, leads, linkedInAccounts } from "@/lib/linkedin/schema";
+import { users } from "@/lib/auth/schema";
 import { inOrg } from "@/lib/tenancy/scope";
 import { MAX_LEAD_RETRIES } from "@/lib/linkedin/inviteRetry";
 
@@ -32,8 +33,11 @@ export async function loadConnectedAccounts() {
         workEndTime: linkedInAccounts.workEndTime,
         workDays: linkedInAccounts.workDays,
         nextAllowedRun: linkedInAccounts.nextAllowedRun,
+        connectedByUserId: linkedInAccounts.connectedByUserId,
+        ownerName: users.name,
       })
       .from(linkedInAccounts)
+      .leftJoin(users, eq(users.id, linkedInAccounts.connectedByUserId))
       .where(inOrg(linkedInAccounts))
       .orderBy(desc(linkedInAccounts.createdAt)),
     db

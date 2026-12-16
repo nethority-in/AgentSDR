@@ -61,7 +61,7 @@ import {
   index,
   uniqueIndex,
 } from "drizzle-orm/pg-core";
-import { organizations } from "@/lib/auth/schema";
+import { organizations, users } from "@/lib/auth/schema";
 
 /* -------------------------------------------------------------------------
  * Enums — order matches the live database (see note above).
@@ -133,6 +133,8 @@ export const linkedInAccounts = pgTable("LinkedInAccount", {
   isPremium: boolean("isPremium").notNull().default(false),
   /** Invitations a day for this account; null = the organization's rule for its tier (Settings → LinkedIn → Sending rules). */
   dailyInviteLimit: integer("dailyInviteLimit"),
+  /** The team member whose LinkedIn this is (who connected it); null for accounts connected before this existed. */
+  connectedByUserId: uuid("connectedByUserId").references(() => users.id, { onDelete: "set null" }),
   workTimezone: text("workTimezone"),
   workStartTime: text("workStartTime"),
   workEndTime: text("workEndTime"),

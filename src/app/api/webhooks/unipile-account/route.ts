@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { syncAllAccounts } from "@/functions/syncAllAccounts";
 import { runInOrganization } from "@/lib/tenancy/scope";
 import { organizationIdForNotifySecret, safeEqual, unipileNotifySecret } from "@/lib/linkedin/organizations.server";
+import { connectorFromLinkName, recordAccountConnector } from "@/lib/linkedin/senderPolicy.server";
 import { serializeError } from "@/lib/linkedin/serializeError";
 import { syncWhatsappAccounts } from "@/lib/whatsapp/accounts";
 import { syncUnipileMailboxes } from "@/lib/outreach/unipileMailboxes";
@@ -73,6 +74,9 @@ async function handle(req: NextRequest) {
     } catch (err) {
       errors.push(`Email: ${serializeError(err)}`);
     }
+    // A new LinkedIn account carries who connected it (the link's `name`): record it as its owner.
+    const connector = connectorFromLinkName(body?.name);
+    if (connector && status === "CREATION_SUCCESS" && typeof body?.account_id === "string") await recordAccountConnector(body.account_id, connector);
     if (errors.length) {
       console.error(`[unipile-account] ${errors.join(" | ")}`);
       return NextResponse.json({ ok: false, error: errors.join(" | ") }, { status: 500 });

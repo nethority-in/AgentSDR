@@ -65,7 +65,12 @@ export type AccountRow = {
   workEndTime: string | null;
   workDays: string | null;
   nextAllowedRun: string | null;
+  /** The team member whose LinkedIn this is; null when nobody was recorded. */
+  connectedByUserId: string | null;
+  ownerName: string | null;
 };
+
+type Member = { userId: string; name: string };
 
 const LINKEDIN = CHANNEL_META.linkedin.color;
 
@@ -336,7 +341,13 @@ function AccountTableRow({
   limits,
   onEditHours,
   onEditLimit,
+  members,
+  canAssign,
+  onAssign,
 }: {
+  members: Member[];
+  canAssign: boolean;
+  onAssign: (userId: string | null) => void;
   account: AccountRow;
   sentToday: number;
   pending: number;
@@ -374,6 +385,24 @@ function AccountTableRow({
           }
           detail={`@${account.username}`}
         />
+      </Table.Cell>
+
+      <Table.Cell className="px-4">
+        {canAssign ? (
+          <select
+            aria-label={`Whose LinkedIn is ${displayName}`}
+            value={account.connectedByUserId ?? ""}
+            onChange={(event) => onAssign(event.target.value || null)}
+            className="h-8 w-full rounded-lg border border-stroke-soft-200 bg-bg-white-0 px-1.5 text-paragraph-xs text-text-strong-950"
+          >
+            <option value="">Nobody</option>
+            {members.map((member) => (
+              <option key={member.userId} value={member.userId}>{member.name}</option>
+            ))}
+          </select>
+        ) : (
+          <span className="block truncate text-paragraph-sm text-text-sub-600">{account.ownerName ?? "—"}</span>
+        )}
       </Table.Cell>
 
       <Table.Cell className="px-4">
@@ -450,7 +479,13 @@ function AccountsTable({
   limits,
   onEditHours,
   onEditLimit,
+  members,
+  canAssign,
+  onAssign,
 }: {
+  members: Member[];
+  canAssign: boolean;
+  onAssign: (account: AccountRow, userId: string | null) => void;
   accounts: AccountRow[];
   sentTodayMap: Record<string, number>;
   pendingLeadsMap: Record<string, number>;
@@ -459,10 +494,11 @@ function AccountsTable({
   onEditLimit: (account: AccountRow) => void;
 }) {
   return (
-    <Table.Root className="min-w-190 [&>table]:table-fixed">
+    <Table.Root className="min-w-240 [&>table]:table-fixed">
       <Table.Header>
         <Table.Row>
           <Table.Head scope="col" className="px-4">Account</Table.Head>
+          <Table.Head scope="col" className="w-40 px-4">Whose</Table.Head>
           <Table.Head scope="col" className="w-32 px-4">Status</Table.Head>
           <Table.Head scope="col" className="w-36 px-4">Requests today</Table.Head>
           <Table.Head scope="col" className="w-20 px-4 text-right" title="Leads waiting for a connection request from this account">Pending</Table.Head>
@@ -480,6 +516,9 @@ function AccountsTable({
             limits={limits}
             onEditHours={() => onEditHours(account)}
             onEditLimit={() => onEditLimit(account)}
+            members={members}
+            canAssign={canAssign}
+            onAssign={(userId) => onAssign(account, userId)}
           />
         ))}
       </Table.Body>
@@ -492,13 +531,32 @@ export function AccountsClient({
   sentTodayMap,
   pendingLeadsMap,
   inviteLimits,
+  members,
+  canAssign,
 }: {
   accounts: AccountRow[];
   sentTodayMap: Record<string, number>;
   pendingLeadsMap: Record<string, number>;
   inviteLimits: InviteLimits;
+  members: Member[];
+  canAssign: boolean;
+  currentUserId?: string;
 }) {
   const [accounts, setAccounts] = useState(initialAccounts);
+  const [assignError, setAssignError] = useState<string | null>(null);
+
+  async function assign(account: AccountRow, userId: string | null) {
+    setAssignError(null);
+    try {
+      const response = await fetch(`/api/linkedin/accounts/${account.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ connectedByUserId: userId }) });
+      const data = (await response.json().catch(() => ({}))) as { ok?: boolean; error?: string };
+      if (!response.ok || data.ok === false) throw new Error(data.error ?? "Could not change whose LinkedIn it is");
+      const name = members.find((member) => member.userId === userId)?.name ?? null;
+      setAccounts((current) => current.map((row) => (row.id === account.id ? { ...row, connectedByUserId: userId, ownerName: name } : row)));
+    } catch (cause) {
+      setAssignError(cause instanceof Error ? cause.message : "Could not change whose LinkedIn it is");
+    }
+  }
   const [editingAccount, setEditingAccount] = useState<AccountRow | null>(null);
   const [limitAccount, setLimitAccount] = useState<AccountRow | null>(null);
   const [search, setSearch] = useState("");
@@ -586,7 +644,10 @@ export function AccountsClient({
         {filtered.length === 0 ? (
           <AccountsNoMatch noun="accounts" />
         ) : (
-          <AccountsTable accounts={filtered} sentTodayMap={sentTodayMap} pendingLeadsMap={pendingLeadsMap} limits={inviteLimits} onEditHours={setEditingAccount} onEditLimit={setLimitAccount} />
+          <>
+            {assignError && <p role="alert" className="px-4 pb-2 text-paragraph-xs text-error-base">{assignError}</p>}
+            <AccountsTable accounts={filtered} sentTodayMap={sentTodayMap} pendingLeadsMap={pendingLeadsMap} limits={inviteLimits} onEditHours={setEditingAccount} onEditLimit={setLimitAccount} members={members} canAssign={canAssign} onAssign={(account, userId) => void assign(account, userId)} />
+          </>
         )}
       </AccountsFrame>
 

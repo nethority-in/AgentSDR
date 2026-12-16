@@ -7,6 +7,7 @@ import { linkedInAccounts } from "@/lib/linkedin/schema";
 import { createLinkedInHostedAuthLink } from "@/services/unipile.service";
 import { hostedAuthCallbackUrls } from "@/lib/linkedin/hostedAuthUrls";
 import { isPlatformNotConnectedError, requirePlatformCredentials } from "@/lib/platform/credentials";
+import { connectorLinkName } from "@/lib/linkedin/senderPolicy.server";
 import { serializeError } from "@/lib/linkedin/serializeError";
 
 // POST /api/linkedin/accounts/hosted-auth
@@ -17,7 +18,7 @@ import { serializeError } from "@/lib/linkedin/serializeError";
 // against iframing the wizard, so this deliberately returns a URL rather than
 // anything embeddable.
 export async function POST(req: NextRequest) {
-  return withLinkedinOrg(req, async () => {
+  return withLinkedinOrg(req, async (ctx) => {
     try {
       const credentials = await requirePlatformCredentials("unipile");
       const body = await req.json().catch(() => ({}));
@@ -38,7 +39,8 @@ export async function POST(req: NextRequest) {
       }
 
       const url = await createLinkedInHostedAuthLink({
-        name: accountId ?? "agentsdr",
+        // A new account carries who is connecting it, so the notify webhook can record the owner.
+        name: accountId ?? connectorLinkName(ctx.userId),
         reconnectAccountId,
         // The browser's own origin, so a dev session returns to localhost
         // instead of production.

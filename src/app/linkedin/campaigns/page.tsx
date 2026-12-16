@@ -1,8 +1,9 @@
-import { and, asc, count, desc, eq, inArray } from "drizzle-orm";
+import { and, count, desc, eq, inArray } from "drizzle-orm";
 import { requirePageOrgContext } from "@/lib/auth/context";
 import { inOrg, runInOrganization } from "@/lib/tenancy/scope";
 import { db } from "@/lib/db";
 import { campaignAccounts, campaigns as campaignsTable, leads, linkedInAccounts } from "@/lib/linkedin/schema";
+import { loadSenderChoices } from "@/lib/linkedin/senderPolicy.server";
 import { CampaignsClient, type CampaignRow } from "@/components/linkedin/CampaignsClient";
 import { statusCountsByCampaignIds } from "@/lib/linkedin/campaignLeadStats";
 
@@ -25,16 +26,7 @@ export default async function CampaignsPage() {
         .from(campaignsTable)
         .where(inOrg(campaignsTable))
         .orderBy(desc(campaignsTable.createdAt)),
-      db
-        .select({
-          id: linkedInAccounts.id,
-          username: linkedInAccounts.username,
-          name: linkedInAccounts.name,
-          profilePictureUrl: linkedInAccounts.profilePictureUrl,
-        })
-        .from(linkedInAccounts)
-        .where(and(inOrg(linkedInAccounts), eq(linkedInAccounts.status, "CONNECTED")))
-        .orderBy(asc(linkedInAccounts.username)),
+      loadSenderChoices(ctx),
     ]);
 
     const campaignIds = campaigns.map((c) => c.id);

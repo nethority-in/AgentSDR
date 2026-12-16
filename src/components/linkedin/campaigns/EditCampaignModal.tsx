@@ -12,7 +12,7 @@ import { CampaignPrioritySelect } from "@/components/page/CampaignPriority";
 import { campaignPriorityOf, type CampaignPriority } from "@/lib/campaigns/priority";
 import { cn } from "@/utils/cn";
 
-export type SenderAccount = { id: string; username: string; name: string | null; profilePictureUrl: string | null };
+export type SenderAccount = { id: string; username: string; name: string | null; profilePictureUrl: string | null; ownerName?: string | null; mine?: boolean };
 
 export type EditableCampaign = {
   id: string;
@@ -146,6 +146,7 @@ function EditForm({
                       onCheckedChange={() => setSelectedIds((prev) => (checked ? prev.filter((id) => id !== a.id) : [...prev, a.id]))}
                     />
                     <LinkedInAccountTag account={a} size="sm" />
+                    {(a.mine || a.ownerName) && <span className="truncate text-paragraph-xs text-text-sub-600">{a.mine ? "Yours" : a.ownerName}</span>}
                   </label>
                 );
               })}

@@ -1,26 +1,15 @@
 import { requirePageOrgContext } from "@/lib/auth/context";
-import { inOrg, runInOrganization } from "@/lib/tenancy/scope";
-import { and, asc, eq } from "drizzle-orm";
+import { runInOrganization } from "@/lib/tenancy/scope";
 import { LinkedInCampaignWizard } from "@/components/linkedin/LinkedInCampaignWizard";
-import { db } from "@/lib/db";
-import { linkedInAccounts } from "@/lib/linkedin/schema";
+import { loadSenderChoices } from "@/lib/linkedin/senderPolicy.server";
 
 export const dynamic = "force-dynamic";
 
 export default async function NewLinkedInCampaignPage() {
   const ctx = await requirePageOrgContext();
   return runInOrganization(ctx.organizationId, async () => {
-    const accounts = await db
-      .select({
-        id: linkedInAccounts.id,
-        username: linkedInAccounts.username,
-        name: linkedInAccounts.name,
-        profilePictureUrl: linkedInAccounts.profilePictureUrl,
-      })
-      .from(linkedInAccounts)
-      .where(and(inOrg(linkedInAccounts), eq(linkedInAccounts.status, "CONNECTED")))
-      .orderBy(asc(linkedInAccounts.username));
-
-    return <LinkedInCampaignWizard accounts={accounts} />;
+    // The accounts this person may send from, each with whose it is; their own start ticked.
+    const accounts = await loadSenderChoices(ctx);
+    return <LinkedInCampaignWizard accounts={accounts} defaultAccountIds={accounts.filter((account) => account.mine).map((account) => account.id)} />;
   });
 }

@@ -21,7 +21,7 @@ import { CAMPAIGN_PRIORITY_LABELS, DEFAULT_CAMPAIGN_PRIORITY, type CampaignPrior
 import { EMPTY_LINKEDIN_SEQUENCE, type LinkedinCampaignSequence } from "@/lib/linkedin/campaignSequence";
 import { cn } from "@/utils/cn";
 
-type Account = { id: string; username: string; name: string | null; profilePictureUrl: string | null };
+type Account = { id: string; username: string; name: string | null; profilePictureUrl: string | null; ownerName?: string | null; mine?: boolean };
 
 const STEPS = [
   { id: "setup", label: "Campaign details", hint: "Name and senders", icon: RiDraftLine },
@@ -47,7 +47,7 @@ function StepDot({ index, active, done }: { index: number; active: boolean; done
   );
 }
 
-export function LinkedInCampaignWizard({ accounts }: { accounts: Account[] }) {
+export function LinkedInCampaignWizard({ accounts, defaultAccountIds = [] }: { accounts: Account[]; defaultAccountIds?: string[] }) {
   const router = useRouter();
   const fileRef = useRef<HTMLInputElement>(null);
   const [step, setStep] = useState(0);
@@ -56,7 +56,7 @@ export function LinkedInCampaignWizard({ accounts }: { accounts: Account[] }) {
   const [description, setDescription] = useState("");
   const [type, setType] = useState<"REGULAR" | "PERSONAL">("REGULAR");
   const [priority, setPriority] = useState<CampaignPriority>(DEFAULT_CAMPAIGN_PRIORITY);
-  const [accountIds, setAccountIds] = useState<string[]>([]);
+  const [accountIds, setAccountIds] = useState<string[]>(defaultAccountIds);
   const [leadCount, setLeadCount] = useState(0);
   const [sequence, setSequence] = useState<LinkedinCampaignSequence>(EMPTY_LINKEDIN_SEQUENCE);
   const [pendingFile, setPendingFile] = useState<File | null>(null);
@@ -242,7 +242,12 @@ export function LinkedInCampaignWizard({ accounts }: { accounts: Account[] }) {
                                 checked={checked}
                                 onCheckedChange={() => setAccountIds((current) => (checked ? current.filter((id) => id !== account.id) : [...current, account.id]))}
                               />
-                              <LinkedInAccountTag account={account} size="sm" />
+                              <span className="flex min-w-0 flex-1 flex-col items-start gap-0.5">
+                                <LinkedInAccountTag account={account} size="sm" />
+                                {(account.mine || account.ownerName) && (
+                                  <span className="truncate pl-1 text-paragraph-xs text-text-sub-600">{account.mine ? "Yours" : `Connected by ${account.ownerName}`}</span>
+                                )}
+                              </span>
                             </label>
                           );
                         })}

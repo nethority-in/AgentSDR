@@ -1,9 +1,10 @@
 import { notFound } from "next/navigation";
 import { requirePageOrgContext } from "@/lib/auth/context";
 import { inOrg, runInOrganization } from "@/lib/tenancy/scope";
-import { and, asc, count, eq } from "drizzle-orm";
+import { and, count, eq } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { campaignAccounts, campaigns, leads, linkedInAccounts } from "@/lib/linkedin/schema";
+import { loadSenderChoices } from "@/lib/linkedin/senderPolicy.server";
 import { CampaignDetailClient } from "@/components/linkedin/CampaignDetailClient";
 import { listCampaignLeadsPage } from "@/lib/linkedin/campaignLeads";
 import { statusCountsForCampaign } from "@/lib/linkedin/campaignLeadStats";
@@ -48,16 +49,7 @@ export default async function CampaignDetailPage({ params }: { params: Promise<{
           .innerJoin(linkedInAccounts, eq(campaignAccounts.linkedinAccountId, linkedInAccounts.id))
           .where(and(inOrg(linkedInAccounts), eq(campaignAccounts.campaignId, id))),
         db.select({ totalLeads: count() }).from(leads).where(and(inOrg(leads), eq(leads.campaignId, id))),
-        db
-          .select({
-            id: linkedInAccounts.id,
-            username: linkedInAccounts.username,
-            name: linkedInAccounts.name,
-            profilePictureUrl: linkedInAccounts.profilePictureUrl,
-          })
-          .from(linkedInAccounts)
-          .where(and(inOrg(linkedInAccounts), eq(linkedInAccounts.status, "CONNECTED")))
-          .orderBy(asc(linkedInAccounts.username)),
+        loadSenderChoices(ctx),
         statusCountsForCampaign(id),
         listCampaignLeadsPage(id, 1),
       ]);

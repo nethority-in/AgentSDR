@@ -730,6 +730,19 @@ changes how their classes collapse. Leave them separate.
 Inbound LinkedIn replies reach the CRM by direct call, not HTTP — see
 `src/lib/linkedin/messages/forwardToAgentSdr.ts`.
 
+### Whose LinkedIn: each member connects their own
+
+A `LinkedInAccount` belongs to the member who connected it
+(`connectedByUserId`, `scripts/add-linkedin-account-owner.ts`): the hosted-auth
+link's `name` carries `agentsdr:u:<user id>`, which Unipile hands back to the
+notify webhook, and `recordAccountConnector` stores it once. Owners and admins
+can assign or change it on Settings → LinkedIn → Accounts (accounts connected
+earlier have none). The campaign wizard and edit dialog show whose each account
+is and tick the creator's own. The Sending rule `membersOwnAccountsOnly`
+(a `toggle` rule kind, off by default) limits a plain member to the accounts
+they connected, enforced server-side on campaign create and edit
+(`senderPolicy.server.ts`); owners and admins always choose any.
+
 ### `.server.ts` siblings exist for a reason
 
 `postgres.js` cannot be bundled for the browser (Prisma's client could be).

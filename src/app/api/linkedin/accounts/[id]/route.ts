@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { withLinkedinOrg } from "@/lib/linkedin/organizations.server";
+import { isOrgMember } from "@/lib/auth/members";
+import { isOrgAdmin } from "@/lib/linkedin/senderPolicy.server";
 import { and, eq } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { inOrg } from "@/lib/tenancy/scope";
@@ -15,6 +17,7 @@ import {
 const HHMM_RE = /^([01]?\d|2[0-3]):([0-5]\d)$/;
 
 type AccountUpdate = {
+  connectedByUserId?: string | null;
   dailyInviteLimit?: number | null;
   workTimezone?: string | null;
   workStartTime?: string | null;
@@ -23,7 +26,7 @@ type AccountUpdate = {
 };
 
 export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  return withLinkedinOrg(req, async () => {
+  return withLinkedinOrg(req, async (ctx) => {
     const { id } = await params;
 
     try {
@@ -82,6 +85,18 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
           const error = ruleError(numberRule("linkedin", current.isPremium ? "invitesPerDayPremium" : "invitesPerDayFree"), body.dailyInviteLimit);
           if (error) return NextResponse.json({ ok: false, error }, { status: 400 });
           data.dailyInviteLimit = body.dailyInviteLimit as number;
+        }
+      }
+
+      // Whose LinkedIn it is: owners and admins assign it (null = nobody).
+      if ("connectedByUserId" in body) {
+        if (!isOrgAdmin(ctx)) return NextResponse.json({ ok: false, error: "Only owners and admins can change whose LinkedIn an account is" }, { status: 403 });
+        if (body.connectedByUserId === null) {
+          data.connectedByUserId = null;
+        } else if (typeof body.connectedByUserId === "string" && (await isOrgMember(body.connectedByUserId))) {
+          data.connectedByUserId = body.connectedByUserId;
+        } else {
+          return NextResponse.json({ ok: false, error: "That person is not a member of this organization" }, { status: 400 });
         }
       }
 

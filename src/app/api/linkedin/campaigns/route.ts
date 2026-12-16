@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { senderIdsError } from "@/lib/linkedin/senderPolicy.server";
 import { withLinkedinOrg } from "@/lib/linkedin/organizations.server";
 import { and, count, desc, eq, inArray } from "drizzle-orm";
 import { db } from "@/lib/db";
@@ -95,7 +96,7 @@ export async function GET(req: Request) {
 }
 
 export async function POST(req: NextRequest) {
-  return withLinkedinOrg(req, async () => {
+  return withLinkedinOrg(req, async (ctx) => {
     try {
       const { name, description, linkedinAccountIds, type, status, priority, invitationMessage, acceptanceMessage, followUp1Message, followUp2Message, followUp3Message } = await req.json();
       if (!name?.trim()) {
@@ -108,6 +109,8 @@ export async function POST(req: NextRequest) {
       const ids: string[] = Array.isArray(linkedinAccountIds)
         ? [...new Set(linkedinAccountIds.filter((id: unknown): id is string => typeof id === "string" && Boolean(id.trim())))]
         : [];
+      const senderError = await senderIdsError(ctx, ids);
+      if (senderError) return NextResponse.json({ ok: false, error: senderError }, { status: 403 });
       const campaignType: CampaignType = type === "PERSONAL" ? "PERSONAL" : "REGULAR";
       if (status === "ACTIVE") {
         return NextResponse.json(
