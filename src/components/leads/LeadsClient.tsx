@@ -16,7 +16,7 @@ import { PageContainer, PageHeader } from "@/components/page/PageHeader";
 import { PageTabs } from "@/components/page/PageTabs";
 import { cn } from "@/utils/cn";
 import { CompaniesTable } from "./CompaniesTable";
-import { LeadsFilterPopover, type Subcategory } from "./LeadsFilterPopover";
+import { LeadsFilterPopover, type PeopleGroupOption, type Subcategory } from "./LeadsFilterPopover";
 import { PeopleImportModal } from "./PeopleImportModal";
 import { PeopleTable } from "./PeopleTable";
 import { activeFilterCount, EMPTY_FILTERS, PAGE_SIZE, SORTS, type CompanyRow, type Direction, type LeadsTab, type PeopleFilters, type PersonRow } from "./leadTypes";
@@ -43,6 +43,7 @@ function requestUrl(tab: LeadsTab, state: ListState<PeopleFilters | null>): stri
     if (f.crmSubcategoryId) params.set("crmSubcategoryId", f.crmSubcategoryId);
     if (f.crmWorkflowState) params.set("crmWorkflowState", f.crmWorkflowState);
     if (f.crmAiChange) params.set("crmAiChange", "true");
+    if (f.groupId) params.set("groupId", f.groupId);
   }
   return `/api/leads/${tab}?${params}`;
 }
@@ -71,12 +72,19 @@ export default function LeadsClient({ initialTab, initialRows, initialTotal }: P
   const [reloadToken, setReloadToken] = useState(0);
   const [showImport, setShowImport] = useState(false);
   const [subcategories, setSubcategories] = useState<Subcategory[]>([]);
+  const [groups, setGroups] = useState<PeopleGroupOption[]>([]);
   const skipUrl = useRef<string | null>(requestUrl(initialTab, initialTab === "people" ? freshPeople() : freshCompanies()));
 
   const isPeople = tab === "people";
   const state = isPeople ? peopleState : companiesState;
   const data = isPeople ? peopleData : companiesData;
   const url = useMemo(() => requestUrl(tab, state), [tab, state]);
+
+  useEffect(() => {
+    void fetch("/api/leads/groups").then((response) => response.json()).then((body) => {
+      setGroups(Array.isArray(body.groups) ? body.groups : []);
+    }).catch(() => undefined);
+  }, [reloadToken]);
 
   useEffect(() => {
     void fetch("/api/crm/categories").then((response) => response.json()).then((body) => {
@@ -185,6 +193,7 @@ export default function LeadsClient({ initialTab, initialRows, initialTotal }: P
                   <LeadsFilterPopover
                     filters={peopleState.filters}
                     subcategories={subcategories}
+                    groups={groups}
                     onChange={(change) => patch({ filters: { ...peopleState.filters, ...change } })}
                     onClear={() => patch({ filters: EMPTY_FILTERS })}
                   />

@@ -6,12 +6,15 @@ import * as Button from "@/components/alignui/button";
 import * as Checkbox from "@/components/alignui/checkbox";
 import * as Input from "@/components/alignui/input";
 import * as Modal from "@/components/alignui/modal";
+import * as Select from "@/components/alignui/select";
 import { FormError } from "@/components/calls/fields";
 
 type PersonRow = {
   person: { id: string; email: string | null; linkedinUrl: string | null; phone?: string | null; fullName: string | null; title: string | null };
   company: { name: string | null; domain: string } | null;
 };
+
+const ADD_CHUNK = 500;
 
 export default function AddPeopleToCampaignModal({
   campaignId,
@@ -34,6 +37,26 @@ export default function AddPeopleToCampaignModal({
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [groups, setGroups] = useState<Array<{ id: string; name: string; people: number }>>([]);
+  const [groupId, setGroupId] = useState("");
+  // People of the chosen group, reachable on this channel. They are added whole,
+  // however many there are, without being listed one by one.
+  const [loadedGroup, setLoadedGroup] = useState<{ key: string; ids: string[] } | null>(null);
+  const groupIds = groupId && loadedGroup?.key === `${groupId}:${channel}` ? loadedGroup.ids : [];
+
+  useEffect(() => {
+    void fetch("/api/leads/groups").then((response) => response.json()).then((body) => setGroups(Array.isArray(body.groups) ? body.groups : [])).catch(() => undefined);
+  }, []);
+
+  useEffect(() => {
+    if (!groupId) return;
+    const controller = new AbortController();
+    void fetch(`/api/leads/groups/${groupId}?channel=${channel}`, { signal: controller.signal })
+      .then((response) => response.json())
+      .then((body) => setLoadedGroup({ key: `${groupId}:${channel}`, ids: Array.isArray(body.personIds) ? body.personIds : [] }))
+      .catch(() => undefined);
+    return () => controller.abort();
+  }, [groupId, channel]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -66,26 +89,27 @@ export default function AddPeopleToCampaignModal({
     setError(null);
     try {
       const url = endpoint ?? (channel === "whatsapp" ? `/api/whatsapp/campaigns/${campaignId}/leads` : `/api/${channel === "email" ? "outreach" : "linkedin"}/campaigns/${campaignId}/people`);
-      const response = await fetch(url, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        // Sequence templates belong to the campaign editor. Including blank
-        // template fields here would clear an existing LinkedIn sequence.
-        body: JSON.stringify({ personIds: [...selected] }),
-      });
-      const body = await response.json();
-      if (!response.ok) throw new Error(body.error ?? "Could not add people");
-      onAdded(
-        channel === "whatsapp"
-          ? {
-              requested: selected.size,
-              added: Number(body.added ?? 0),
-              skippedMissingIdentity: Number(body.skippedMissingPhone ?? 0),
-              skippedDuplicate: Number(body.skippedDuplicate ?? 0),
-              skippedSuppressed: 0,
-            }
-          : body,
-      );
+      const ids = [...new Set([...selected, ...groupIds])];
+      const total = { requested: 0, added: 0, skippedMissingIdentity: 0, skippedDuplicate: 0, skippedSuppressed: 0 };
+      // A group can hold thousands: send it in chunks and add the answers up.
+      for (let index = 0; index < ids.length; index += ADD_CHUNK) {
+        const chunk = ids.slice(index, index + ADD_CHUNK);
+        const response = await fetch(url, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          // Sequence templates belong to the campaign editor. Including blank
+          // template fields here would clear an existing LinkedIn sequence.
+          body: JSON.stringify({ personIds: chunk }),
+        });
+        const body = await response.json();
+        if (!response.ok) throw new Error(body.error ?? "Could not add people");
+        total.requested += chunk.length;
+        total.added += Number(body.added ?? 0);
+        total.skippedMissingIdentity += Number(channel === "whatsapp" ? body.skippedMissingPhone ?? 0 : body.skippedMissingIdentity ?? 0);
+        total.skippedDuplicate += Number(body.skippedDuplicate ?? 0);
+        total.skippedSuppressed += Number(channel === "whatsapp" ? 0 : body.skippedSuppressed ?? 0);
+      }
+      onAdded(total);
       onClose();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not add people");
@@ -94,6 +118,7 @@ export default function AddPeopleToCampaignModal({
     }
   }
 
+  const addCount = new Set([...selected, ...groupIds]).size;
   const identity = (person: PersonRow["person"]) => (channel === "email" ? person.email : channel === "whatsapp" ? person.phone : person.linkedinUrl);
   const eligible = rows.filter(({ person }) => identity(person));
   const toggle = (id: string) =>
@@ -112,6 +137,19 @@ export default function AddPeopleToCampaignModal({
             Only people with a {channel === "email" ? "valid email" : channel === "whatsapp" ? "phone number" : "LinkedIn profile"} can be selected.
           </Modal.Description>
         </Modal.Header>
+        {groups.length > 0 && (
+          <div className="space-y-1.5 px-5 pb-3">
+            <span className="block text-label-xs text-text-sub-600">Add a whole group</span>
+            <Select.Root size="small" value={groupId} onValueChange={setGroupId}>
+              <Select.Trigger aria-label="Group"><Select.Value placeholder="Choose a group (optional)" /></Select.Trigger>
+              <Select.Content>
+                <Select.Item value="">No group</Select.Item>
+                {groups.map((group) => <Select.Item key={group.id} value={group.id}>{group.name} ({group.people})</Select.Item>)}
+              </Select.Content>
+            </Select.Root>
+            {groupId && <p className="text-paragraph-xs text-text-sub-600">{groupIds.length} {groupIds.length === 1 ? "person" : "people"} in this group can be reached on {channel === "email" ? "email" : channel === "whatsapp" ? "WhatsApp" : "LinkedIn"}. You can also tick more people below.</p>}
+          </div>
+        )}
         <div className="border-b border-stroke-soft-200 px-5 pb-4">
           <Input.Root size="small">
             <Input.Wrapper>
@@ -148,8 +186,8 @@ export default function AddPeopleToCampaignModal({
           <Modal.Close asChild>
             <Button.Root variant="neutral" mode="stroke" size="small" disabled={saving}>Cancel</Button.Root>
           </Modal.Close>
-          <Button.Root variant="primary" mode="filled" size="small" disabled={!selected.size || saving} onClick={() => void submit()}>
-            {saving ? "Adding…" : `Add ${selected.size || ""} ${selected.size === 1 ? "person" : "people"}`}
+          <Button.Root variant="primary" mode="filled" size="small" disabled={!addCount || saving} onClick={() => void submit()}>
+            {saving ? "Adding…" : `Add ${addCount || ""} ${addCount === 1 ? "person" : "people"}`}
           </Button.Root>
         </Modal.Footer>
       </Modal.Content>

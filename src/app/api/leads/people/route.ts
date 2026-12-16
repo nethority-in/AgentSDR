@@ -34,6 +34,7 @@ async function listPeople(req: NextRequest) {
     crmCategory: crmCategory === "customer" || crmCategory === "interested" || crmCategory === "not_interested" || crmCategory === "other" ? crmCategory : undefined,
     crmWorkflowState: crmWorkflowState === "unclassified" || crmWorkflowState === "classifying" || crmWorkflowState === "action_required" || crmWorkflowState === "waiting" || crmWorkflowState === "idle" || crmWorkflowState === "paused" || crmWorkflowState === "closed" || crmWorkflowState === "error" ? crmWorkflowState : undefined,
     crmSubcategoryId: req.nextUrl.searchParams.get("crmSubcategoryId") ?? undefined,
+    groupId: /^[0-9a-f-]{36}$/i.test(req.nextUrl.searchParams.get("groupId") ?? "") ? req.nextUrl.searchParams.get("groupId")! : undefined,
     crmAiChange: req.nextUrl.searchParams.get("crmAiChange") === "true" ? true : undefined,
   });
   return NextResponse.json({ people: result.rows, total: result.total });

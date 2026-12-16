@@ -1,6 +1,6 @@
 import { and, asc, count, desc, eq, exists, ilike, inArray, ne, or, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
-import { companies, people } from "./schema";
+import { companies, people, peopleGroupMembers } from "./schema";
 import { outreachCampaigns, outreachLeads } from "@/lib/outreach/schema";
 import { campaigns as linkedinCampaigns, leads as linkedinLeads } from "@/lib/linkedin/schema";
 import { inferCompanyDomainFromEmail, normalizeCompanyDomain, normalizeEmail, normalizeLinkedinSlug } from "./identity";
@@ -357,6 +357,7 @@ type PersonListInput = {
   crmWorkflowState?: "unclassified" | "classifying" | "action_required" | "waiting" | "idle" | "paused" | "closed" | "error";
   crmSubcategoryId?: string;
   crmAiChange?: boolean;
+  groupId?: string;
 };
 
 function listBounds(input: { limit?: number; offset?: number }) {
@@ -395,6 +396,7 @@ export async function listPeoplePage(input: PersonListInput = {}) {
   const conditions = [
     inOrg(people),
     term ? or(ilike(people.email, term), ilike(people.linkedinUrl, term), ilike(people.fullName, term), ilike(people.title, term), ilike(companies.name, term), ilike(companies.domain, term), sql`${people.raw}::text ilike ${term}`, sql`${people.custom}::text ilike ${term}`) : undefined,
+    input.groupId ? exists(db.select({ id: peopleGroupMembers.personId }).from(peopleGroupMembers).where(and(eq(peopleGroupMembers.personId, people.id), eq(peopleGroupMembers.groupId, input.groupId)))) : undefined,
     input.hasEmail === true ? sql`${people.email} is not null` : undefined,
     input.hasLinkedin === true ? sql`${people.linkedinUrl} is not null` : undefined,
     input.hasPhone === true ? sql`${people.phone} is not null` : undefined,

@@ -8,6 +8,7 @@ import * as Popover from "@/components/alignui/popover";
 import * as Select from "@/components/alignui/select";
 import { activeFilterCount, type PeopleFilters } from "./leadTypes";
 
+export type PeopleGroupOption = { id: string; name: string; people: number };
 export type Subcategory = { id: string; name: string; categoryKey: string };
 
 const STATES = ["unclassified", "classifying", "action_required", "waiting", "idle", "paused", "closed", "error"];
@@ -25,9 +26,10 @@ function Check({ id, label, checked, onChange }: { id: string; label: string; ch
   );
 }
 
-export function LeadsFilterPopover({ filters, subcategories, onChange, onClear }: {
+export function LeadsFilterPopover({ filters, subcategories, groups, onChange, onClear }: {
   filters: PeopleFilters;
   subcategories: Subcategory[];
+  groups: PeopleGroupOption[];
   onChange: (patch: Partial<PeopleFilters>) => void;
   onClear: () => void;
 }) {
@@ -56,6 +58,15 @@ export function LeadsFilterPopover({ filters, subcategories, onChange, onClear }
                 <Select.Item value="email">Email campaigns</Select.Item>
                 <Select.Item value="linkedin">LinkedIn campaigns</Select.Item>
                 <Select.Item value="unassigned">Not in campaign</Select.Item>
+              </Select.Content>
+            </Select.Root>
+          </Field>
+          <Field label="Group">
+            <Select.Root size="small" value={filters.groupId} onValueChange={(value) => onChange({ groupId: value })}>
+              <Select.Trigger aria-label="Group filter"><Select.Value placeholder="All people" /></Select.Trigger>
+              <Select.Content>
+                <Select.Item value="">All people</Select.Item>
+                {groups.map((group) => <Select.Item key={group.id} value={group.id}>{group.name} ({group.people})</Select.Item>)}
               </Select.Content>
             </Select.Root>
           </Field>

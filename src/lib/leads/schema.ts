@@ -8,6 +8,7 @@ import {
   doublePrecision,
   uniqueIndex,
   index,
+  primaryKey,
 } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
 import { gridTables } from "@/lib/grid/schema";
@@ -195,4 +196,43 @@ export const importRuns = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index("import_runs_organization_idx").on(t.organizationId), index("import_runs_created_idx").on(t.createdAt)],
+);
+
+/**
+ * A named list of people (scripts/add-people-groups.ts). Import into a group,
+ * then add the whole group to a campaign of any channel.
+ */
+export const peopleGroups = pgTable(
+  "people_groups",
+  {
+    organizationId: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id),
+    id: uuid("id").primaryKey().defaultRandom(),
+    name: text("name").notNull(),
+    createdBy: uuid("created_by"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("people_groups_org_name_uq").on(t.organizationId, sql`lower(${t.name})`)],
+);
+
+export const peopleGroupMembers = pgTable(
+  "people_group_members",
+  {
+    organizationId: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id),
+    groupId: uuid("group_id")
+      .notNull()
+      .references(() => peopleGroups.id, { onDelete: "cascade" }),
+    personId: uuid("person_id")
+      .notNull()
+      .references(() => people.id, { onDelete: "cascade" }),
+    addedAt: timestamp("added_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.groupId, t.personId] }),
+    index("people_group_members_person_idx").on(t.personId),
+    index("people_group_members_org_idx").on(t.organizationId),
+  ],
 );
