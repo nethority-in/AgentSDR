@@ -53,3 +53,34 @@ export function transcriptFromConversation(raw: unknown): PhoneCallTranscriptTur
   }
   return turns;
 }
+
+type RawToolTurn = {
+  tool_calls?: Array<{ tool_name?: unknown }> | null;
+  tool_results?: Array<{ tool_name?: unknown; is_error?: unknown; result_value?: unknown }> | null;
+};
+
+const TRANSFER_FAILED = /fail|error|busy|no[ _-]?answer|unreachable|declin|reject|not[ _-]?connect|timeout|timed out/i;
+
+/**
+ * Whether the agent handed the call to the sales team, read from the tool
+ * turns of the ElevenLabs conversation: null when it never tried,
+ * "transferred" when the tool ran without an error, "failed" when it
+ * reported one (nobody picked up, busy, refused). Defensive on purpose:
+ * anything unreadable counts as transferred only if no result says otherwise.
+ */
+export function transferFromConversation(raw: unknown): "transferred" | "failed" | null {
+  if (!Array.isArray(raw)) return null;
+  let tried = false;
+  let failed = false;
+  for (const item of raw as RawToolTurn[]) {
+    if (item?.tool_calls?.some((call) => call?.tool_name === "transfer_to_number")) tried = true;
+    for (const result of item?.tool_results ?? []) {
+      if (result?.tool_name !== "transfer_to_number") continue;
+      tried = true;
+      const text = typeof result.result_value === "string" ? result.result_value : JSON.stringify(result.result_value ?? "");
+      if (result.is_error === true || TRANSFER_FAILED.test(text)) failed = true;
+    }
+  }
+  if (!tried) return null;
+  return failed ? "failed" : "transferred";
+}

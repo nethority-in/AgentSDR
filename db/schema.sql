@@ -7196,6 +7196,7 @@ CREATE TABLE IF NOT EXISTS public.phone_calls (
     duration_secs integer,
     summary text,
     transcript jsonb,
+    transfer_status text,
     error text,
     campaign_id uuid,
     campaign_lead_id uuid,
@@ -7218,7 +7219,9 @@ CREATE TABLE IF NOT EXISTS public.phone_call_settings (
     agent_name text,
     opening_line text,
     instructions text,
-    updated_at timestamp with time zone DEFAULT now() NOT NULL
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    voice_id text,
+    transfer_number text
 );
 
 --

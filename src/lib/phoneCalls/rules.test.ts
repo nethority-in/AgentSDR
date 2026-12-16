@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { isPhoneCallOpen, phoneCallStatus, transcriptFromConversation } from "./rules";
+import { isPhoneCallOpen, phoneCallStatus, transcriptFromConversation, transferFromConversation } from "./rules";
 
 describe("phoneCallStatus", () => {
   test("maps ElevenLabs' statuses", () => {
@@ -30,4 +30,15 @@ describe("transcriptFromConversation", () => {
     ]);
   });
   test("not an array", () => expect(transcriptFromConversation(null)).toEqual([]));
+});
+
+describe("transferFromConversation", () => {
+  test("never tried", () => expect(transferFromConversation([{ role: "agent", message: "Hi" }])).toBeNull());
+  test("a transfer that ran", () =>
+    expect(transferFromConversation([{ tool_calls: [{ tool_name: "transfer_to_number" }], tool_results: [{ tool_name: "transfer_to_number", is_error: false, result_value: "Transfer initiated" }] }])).toBe("transferred"));
+  test("a transfer nobody answered", () =>
+    expect(transferFromConversation([{ tool_results: [{ tool_name: "transfer_to_number", is_error: false, result_value: "Transfer failed: no answer" }] }])).toBe("failed"));
+  test("a tool error", () =>
+    expect(transferFromConversation([{ tool_results: [{ tool_name: "transfer_to_number", is_error: true, result_value: "x" }] }])).toBe("failed"));
+  test("not an array", () => expect(transferFromConversation(null)).toBeNull());
 });

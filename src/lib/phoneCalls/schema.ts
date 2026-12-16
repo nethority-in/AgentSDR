@@ -31,6 +31,8 @@ export const phoneCalls = pgTable(
     durationSecs: integer("duration_secs"),
     summary: text("summary"),
     transcript: jsonb("transcript").$type<PhoneCallTranscriptTurn[]>(),
+    /** Set when the agent handed the call to the sales team: 'transferred', or 'failed' when nobody picked up. */
+    transferStatus: text("transfer_status").$type<"transferred" | "failed">(),
     error: text("error"),
     /** The campaign and lead this call was placed for (phone_call_campaigns); null for a call placed by hand. */
     campaignId: uuid("campaign_id"),
@@ -57,6 +59,10 @@ export const phoneCallSettings = pgTable("phone_call_settings", {
   openingLine: text("opening_line"),
   /** Extra instructions for phone calls, added to the organization's calling instructions. */
   instructions: text("instructions"),
+  /** An ElevenLabs voice from the account; null = the default. */
+  voiceId: text("voice_id"),
+  /** The sales team's number (E.164) the agent may hand a call to; null = no hand-off. */
+  transferNumber: text("transfer_number"),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
 

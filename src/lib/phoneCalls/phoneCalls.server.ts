@@ -6,6 +6,7 @@ import { api, credentials, type Credentials } from "@/lib/calls/elevenlabs/agent
 import { organizationPhoneCountry } from "@/lib/calls/phone.server";
 import { normalizePhone } from "@/lib/calls/phone";
 import { loadRehearsalContext } from "@/lib/calls/agentContext";
+import { agentKnowledge } from "@/lib/calls/liveAgent";
 import { DEFAULT_CALLING_INSTRUCTIONS, fillCallingPlaceholders } from "@/lib/calls/callingInstructions";
 import { DEFAULT_AGENT_NAME } from "@/lib/calls/contract";
 import { DEFAULT_ELEVENLABS_VOICE } from "@/lib/calls/elevenlabs/contract";
@@ -14,7 +15,7 @@ import { renderAiInstructions } from "@/lib/crm/ai/instructions";
 import { getPromptTemplate } from "@/lib/observability/langfuse";
 import { fillPrompt } from "@/lib/prompts/template";
 import { currentOrganizationId, inOrg } from "@/lib/tenancy/scope";
-import { isPhoneCallOpen, phoneCallStatus, transcriptFromConversation } from "./rules";
+import { isPhoneCallOpen, phoneCallStatus, transcriptFromConversation, transferFromConversation } from "./rules";
 import { phoneCallSettings, phoneCalls, type PhoneCallRow, type PhoneCallSettingsRow } from "./schema";
 
 /**
@@ -46,6 +47,20 @@ export async function listElevenLabsPhoneNumbers(): Promise<ElevenLabsPhoneNumbe
     }));
 }
 
+export type ElevenLabsVoice = { id: string; name: string; gender: string; accent: string; description: string };
+
+/** The voices the connected ElevenLabs account can use (its own library), for the voice picker. */
+export async function listElevenLabsVoices(): Promise<ElevenLabsVoice[]> {
+  const body = await api<{ voices?: Array<Record<string, unknown>> }>(await credentials(), "GET", "/v1/voices");
+  return (body.voices ?? [])
+    .filter((item) => typeof item.voice_id === "string")
+    .map((item) => {
+      const labels = (item.labels ?? {}) as Record<string, unknown>;
+      const text = (value: unknown) => (typeof value === "string" ? value : "");
+      return { id: String(item.voice_id), name: text(item.name), gender: text(labels.gender), accent: text(labels.accent), description: text(labels.description) || text(labels.descriptive) };
+    });
+}
+
 export async function getPhoneCallSettings(): Promise<PhoneCallSettingsRow | null> {
   const [row] = await db.select().from(phoneCallSettings).where(inOrg(phoneCallSettings)).limit(1);
   return row ?? null;
@@ -56,6 +71,8 @@ export type PhoneCallSettingsInput = {
   agentName: string | null;
   openingLine: string | null;
   instructions: string | null;
+  voiceId?: string | null;
+  transferNumber?: string | null;
 };
 
 export async function savePhoneCallSettings(input: PhoneCallSettingsInput): Promise<PhoneCallSettingsRow> {
@@ -67,12 +84,21 @@ export async function savePhoneCallSettings(input: PhoneCallSettingsInput): Prom
     phoneNumber = chosen.number || null;
   }
   const clean = (value: string | null, max: number) => value?.trim().slice(0, max) || null;
+  let transferNumber: string | null = null;
+  if (input.transferNumber?.trim()) {
+    transferNumber = normalizePhone(input.transferNumber, await organizationPhoneCountry());
+    if (!transferNumber) throw new CallApiError(400, "The sales team number is not a valid phone number. Include the country code, like +91 98765 43210");
+  }
+  const voiceId = clean(input.voiceId ?? null, 80);
+  if (voiceId && !(await listElevenLabsVoices()).some((voice) => voice.id === voiceId)) throw new CallApiError(400, "That voice is not in your ElevenLabs account");
   const values = {
     phoneNumberId: input.phoneNumberId || null,
     phoneNumber,
     agentName: clean(input.agentName, 60),
     openingLine: clean(input.openingLine, 300),
     instructions: clean(input.instructions, 8000),
+    voiceId,
+    transferNumber,
     updatedAt: new Date(),
   };
   const [row] = await db
@@ -80,6 +106,9 @@ export async function savePhoneCallSettings(input: PhoneCallSettingsInput): Prom
     .values({ organizationId: currentOrganizationId(), ...values })
     .onConflictDoUpdate({ target: phoneCallSettings.organizationId, set: values })
     .returning();
+  // The agent's voice and hand-off number are part of its saved setup: bring it up to date on the next call.
+  synced.delete(currentOrganizationId());
+  for (const cacheKey of [...voices.keys()]) if (cacheKey.startsWith(`${currentOrganizationId()}|`)) voices.delete(cacheKey);
   return row;
 }
 
@@ -88,7 +117,7 @@ function agentName(): string {
 }
 
 /** Telephony wants 8 kHz μ-law both ways; the prompt, first line and voice come per call as overrides. */
-function phoneAgentConfig(voice: string) {
+function phoneAgentConfig(voice: string, transferNumber: string | null) {
   return {
     name: agentName(),
     tags: ["agentsdr", "phone"],
@@ -104,6 +133,26 @@ function phoneAgentConfig(voice: string) {
           built_in_tools: {
             end_call: { type: "system", name: "end_call", description: "", params: { system_tool_type: "end_call" } },
             language_detection: { type: "system", name: "language_detection", description: "", params: { system_tool_type: "language_detection" } },
+            // Hand the call to the sales team once the person has said yes (the prompt says when).
+            ...(transferNumber
+              ? {
+                  transfer_to_number: {
+                    type: "system",
+                    name: "transfer_to_number",
+                    description: "Connect the caller to the sales team. Use only after the person clearly agreed to be connected.",
+                    params: {
+                      system_tool_type: "transfer_to_number",
+                      transfers: [
+                        {
+                          transfer_destination: { type: "phone", phone_number: transferNumber },
+                          condition: "The person clearly agreed to be connected to the sales team.",
+                          transfer_type: "conference",
+                        },
+                      ],
+                    },
+                  },
+                }
+              : {}),
           },
         },
       },
@@ -124,7 +173,7 @@ function phoneAgentConfig(voice: string) {
   };
 }
 
-const synced = new Map<string, { agentId: string; at: number }>();
+const synced = new Map<string, { agentId: string; at: number; signature: string }>();
 const openingLines = new Map<string, string>();
 /** ElevenLabs applies an agent change a moment after it answers; a call placed in that gap can connect to silence and drop. */
 const AGENT_SETTLE_MS = 4000;
@@ -138,15 +187,16 @@ const voices = new Map<string, { voice: string; at: number }>();
  * found"). So the account's voices are read: the default when it is there,
  * else the first voice the account has.
  */
-export async function phoneVoice(key: Credentials): Promise<string> {
-  const cacheKey = currentOrganizationId();
+export async function phoneVoice(key: Credentials, preferred: string | null = null): Promise<string> {
+  const cacheKey = `${currentOrganizationId()}|${preferred ?? ""}`;
   const cached = voices.get(cacheKey);
   if (cached && Date.now() - cached.at < SYNC_TTL_MS) return cached.voice;
   let voice = DEFAULT_ELEVENLABS_VOICE;
   try {
     const body = await api<{ voices?: { voice_id?: unknown }[] }>(key, "GET", "/v1/voices");
     const ids = (body.voices ?? []).map((item) => item.voice_id).filter((id): id is string => typeof id === "string");
-    if (ids.length && !ids.includes(DEFAULT_ELEVENLABS_VOICE)) voice = ids[0]!;
+    if (preferred && ids.includes(preferred)) voice = preferred;
+    else if (ids.length && !ids.includes(DEFAULT_ELEVENLABS_VOICE)) voice = ids[0]!;
   } catch (error) {
     console.warn("[phone-calls] could not read the account's voices:", error instanceof Error ? error.message : error);
   }
@@ -155,12 +205,13 @@ export async function phoneVoice(key: Credentials): Promise<string> {
 }
 
 /** The organization's phone agent in ElevenLabs: created when missing, brought up to date at most every 10 minutes per process. */
-export async function ensurePhoneAgent(key: Credentials, voice: string): Promise<string> {
+export async function ensurePhoneAgent(key: Credentials, voice: string, transferNumber: string | null = null): Promise<string> {
   const cacheKey = currentOrganizationId();
+  const signature = `${voice}|${transferNumber ?? ""}`;
   const cached = synced.get(cacheKey);
-  if (cached && Date.now() - cached.at < SYNC_TTL_MS) return cached.agentId;
+  if (cached && cached.signature === signature && Date.now() - cached.at < SYNC_TTL_MS) return cached.agentId;
   const name = agentName();
-  const config = phoneAgentConfig(voice);
+  const config = phoneAgentConfig(voice, transferNumber);
   const found = await api<{ agents?: { agent_id: string; name: string }[] }>(key, "GET", `/v1/convai/agents?search=${encodeURIComponent(name)}&page_size=20`);
   const existing = found.agents?.find((agent) => agent.name === name);
   let agentId: string;
@@ -170,7 +221,7 @@ export async function ensurePhoneAgent(key: Credentials, voice: string): Promise
   } else {
     agentId = (await api<{ agent_id: string }>(key, "POST", "/v1/convai/agents/create", config)).agent_id;
   }
-  synced.set(cacheKey, { agentId, at: Date.now() });
+  synced.set(cacheKey, { agentId, at: Date.now(), signature });
   openingLines.delete(cacheKey);
   await settle();
   return agentId;
@@ -183,10 +234,12 @@ export async function buildPhonePrompt(
 ): Promise<{ system: string; firstMessage: string }> {
   const name = settings?.agentName || DEFAULT_AGENT_NAME;
   const firstName = lead.name?.trim().split(/\s+/)[0] ?? "";
-  const [context, system, first] = await Promise.all([
+  const [context, system, first, knowledge] = await Promise.all([
     loadRehearsalContext(null),
     getPromptTemplate("calls/phone-agent-system"),
     getPromptTemplate("calls/phone-first-message"),
+    // The organization's "always include" Knowledge documents, whole, like the WhatsApp calling agent.
+    agentKnowledge(null).catch(() => []),
   ]);
   const calling =
     renderAiInstructions(context.callingInstructions?.length ? context.callingInstructions : DEFAULT_CALLING_INSTRUCTIONS)
@@ -198,6 +251,8 @@ export async function buildPhonePrompt(
       agent_name: name,
       who: lead.name?.trim() || null,
       now: context.now ?? null,
+      transfer: settings?.transferNumber ? "yes" : null,
+      knowledge: knowledge.length ? knowledge.map((document) => `## ${document.title}\n${document.content}`).join("\n") : null,
       phone_instructions: settings?.instructions?.trim() || null,
       calling_instructions: calling || null,
     }),
@@ -211,8 +266,8 @@ export async function placePhoneCall(input: { to: string; contactName?: string |
   const settings = await getPhoneCallSettings();
   if (!settings?.phoneNumberId) throw new CallApiError(409, "Choose the number to call from in Settings → Phone calling first");
   const key = await credentials();
-  const voice = await phoneVoice(key);
-  const agentId = await ensurePhoneAgent(key, voice);
+  const voice = await phoneVoice(key, settings.voiceId);
+  const agentId = await ensurePhoneAgent(key, voice, settings.transferNumber);
   const contactName = input.contactName?.trim() || null;
   const { system, firstMessage } = await buildPhonePrompt(settings, { name: contactName });
   // The first-message override is a paid ElevenLabs feature, so the opening line
@@ -295,6 +350,7 @@ async function refreshPhoneCall(key: Credentials, row: PhoneCallRow): Promise<Ph
       durationSecs: typeof duration === "number" ? Math.round(duration) : row.durationSecs,
       summary: typeof summary === "string" && summary.trim() ? summary.trim() : row.summary,
       transcript: transcript.length ? transcript : row.transcript,
+      transferStatus: transferFromConversation(details.transcript) ?? row.transferStatus,
       updatedAt: new Date(),
     })
     .where(and(inOrg(phoneCalls), eq(phoneCalls.id, row.id)))

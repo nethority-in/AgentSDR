@@ -17,6 +17,7 @@ type CallRow = {
   status: PhoneCallStatus;
   durationSecs: number | null;
   summary: string | null;
+  transferStatus: "transferred" | "failed" | null;
   transcript: PhoneCallTranscriptTurn[] | null;
   error: string | null;
   createdAt: string;
@@ -139,7 +140,11 @@ export default function PhoneCallsClient({ ready, canSetUp }: { ready: boolean; 
                       {call.durationSecs !== null ? ` · ${duration(call.durationSecs)}` : ""}
                     </span>
                   </span>
-                  <span className="shrink-0 text-label-xs text-text-sub-600">{PHONE_CALL_STATUS_LABELS[call.status]}</span>
+                  <span className="flex shrink-0 flex-wrap items-center justify-end gap-2">
+                    {call.transferStatus === "transferred" && <span className="rounded-full bg-success-lighter px-2 py-0.5 text-label-xs text-success-base">Connected to sales</span>}
+                    {call.transferStatus === "failed" && <span className="rounded-full bg-warning-lighter px-2 py-0.5 text-label-xs text-warning-base">Needs follow-up</span>}
+                    <span className="text-label-xs text-text-sub-600">{PHONE_CALL_STATUS_LABELS[call.status]}</span>
+                  </span>
                 </button>
                 {openId === call.id && (
                   <div className="mt-3 flex flex-col gap-2 text-paragraph-sm">
