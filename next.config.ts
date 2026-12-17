@@ -50,9 +50,8 @@ const nextConfig: NextConfig = {
       // Integrations moved into each channel's own Connection page.
       { source: "/settings/integrations", destination: "/settings/email-connection", permanent: false },
 
-      // People and Companies are the two tabs of Leads.
+      // People is a tab of Leads. Companies has its own page (/companies).
       { source: "/people", destination: "/leads", permanent: false },
-      { source: "/companies", destination: "/leads?tab=companies", permanent: false },
     ];
   },
 };
