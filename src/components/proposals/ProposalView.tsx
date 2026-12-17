@@ -119,6 +119,14 @@ export default function ProposalView({ proposal }: { proposal: PublicProposal })
               {reply && <a href={reply} className="pp-btn accent">{content.ctaLabel}</a>}
               <ProposalActions />
             </div>
+            {content.photos && content.photos.length > 0 && (
+              <div className="pp-photos">
+                {content.photos.map((src) => (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img key={src} src={src} alt="" loading="lazy" referrerPolicy="no-referrer" />
+                ))}
+              </div>
+            )}
             {content.stats.length > 0 && (
               <div className="pp-stats">
                 {content.stats.map((stat, index) => (

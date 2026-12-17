@@ -133,7 +133,12 @@ A person checks it before it is published; a published page is never overwritten
 says why, when the site or the AI cannot be reached). The same research reads their logo
 (structured data, a header image called a logo, then the touch icon) and `theme-color`
 into `content.brand`; the public page shows the logo beside ours and uses the colour for
-its buttons and accents (https logos only, hex colours only, both editable).
+its buttons and accents (https logos only, hex colours only, both editable). A logo can also be uploaded
+(PNG, JPG, WebP or SVG, ≤ 200 KB, kept in the page as a data address). The same research
+reads up to four product photos from a Shopify store (`content.photos`, shown at the top of
+the page) and Google's own search suggestions for the brand and its two-word product phrases
+(`searchSuggestions`, the only keyword facts the draft may use; Search Console and GA4 need the
+owner's login and are not used).
 
 ## Outreach merge fields
 

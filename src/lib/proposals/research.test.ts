@@ -73,3 +73,29 @@ describe("brand", () => {
     expect(bad.ok && bad.content.brand).toEqual({ logoUrl: null, color: null });
   });
 });
+
+import { productPhotos, topPhrases } from "./research";
+
+describe("search phrases, photos and uploaded logos", () => {
+  it("topPhrases finds what most titles share", () => {
+    const titles = ["Georgette Black Sequin Saree for Women", "Net Gold Sequin Saree", "Sequin Saree Party Wear", "Satin Plum Saree"];
+    expect(topPhrases(titles)[0]).toBe("sequin saree");
+  });
+  it("productPhotos takes one https photo per product", () => {
+    const raw = { products: [{ images: [{ src: "https://cdn.example.com/a.jpg" }] }, { images: [{ src: "http://x/b.jpg" }] }, { images: [] }, { images: [{ src: "https://cdn.example.com/c.jpg" }] }] };
+    expect(productPhotos(raw)).toEqual(["https://cdn.example.com/a.jpg", "https://cdn.example.com/c.jpg"]);
+  });
+  it("an uploaded PNG or SVG logo is kept, other data is not", () => {
+    expect(safeLogoUrl("data:image/svg+xml;base64,PHN2Zz48L3N2Zz4=")).toContain("svg+xml");
+    expect(safeLogoUrl("data:image/png;base64,iVBORw0KGgo=")).not.toBeNull();
+    expect(safeLogoUrl("data:text/html;base64,PGI+")).toBeNull();
+    expect(safeLogoUrl("javascript:alert(1)")).toBeNull();
+  });
+});
+
+describe("logo with escaped characters", () => {
+  it("decodes \\u0026 in the structured-data logo address", () => {
+    const html = '<script type="application/ld+json">{"logo":"https://x.com/a.svg?v=1\\u0026width=500"}</script>';
+    expect(findBrand(html, new URL("https://x.com/")).logoUrl).toBe("https://x.com/a.svg?v=1&width=500");
+  });
+});

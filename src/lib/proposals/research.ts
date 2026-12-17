@@ -5,11 +5,13 @@
  * something real to cite.
  */
 
-import { normalizeHex, safeLogoUrl, type ProposalBrand } from "./contract";
+import { normalizeHex, safeLogoUrl, safePhotoUrl, type ProposalBrand } from "./contract";
 
 export type Trackers = { metaPixelIds: string[]; ga4Ids: string[]; googleAdsIds: string[]; tagManagerIds: string[]; shopify: boolean };
 
-export type ProductStats = { count: number; priceMin: number; priceMedian: number; priceMax: number; sampleTitles: string[] };
+export type ProductStats = { count: number; priceMin: number; priceMedian: number; priceMax: number; sampleTitles: string[]; topPhrases: string[] };
+
+export type SearchSuggestions = { seed: string; suggestions: string[] };
 
 const ENTITIES: Record<string, string> = { "&amp;": "&", "&lt;": "<", "&gt;": ">", "&quot;": '"', "&#39;": "'", "&apos;": "'", "&nbsp;": " ", "&rsquo;": "'", "&lsquo;": "'", "&ndash;": "-", "&mdash;": "-", "&rupee;": "₹" };
 
@@ -81,21 +83,57 @@ export function findPolicyLinks(html: string, base: URL, limit = 4): string[] {
   return [...found.entries()].sort((a, b) => b[1] - a[1]).slice(0, limit).map(([key]) => key);
 }
 
+const PHRASE_STOP = new Set(["for", "and", "with", "the", "women", "womens", "men", "mens", "of", "in", "a", "to", "online", "new", "set", "pack", "combo", "by", "on", "buy"]);
+
+/** The two-word phrases most product titles share ("sequin saree"), most common first: what to ask Google about. */
+export function topPhrases(titles: string[], limit = 4): string[] {
+  const counts = new Map<string, number>();
+  for (const title of titles) {
+    const words = title.toLowerCase().replace(/[^a-z\s]/g, " ").split(/\s+/).filter((word) => word.length > 2);
+    const seen = new Set<string>();
+    for (let at = 0; at < words.length - 1; at += 1) {
+      const [a, b] = [words[at]!, words[at + 1]!];
+      if (PHRASE_STOP.has(a) || PHRASE_STOP.has(b)) continue;
+      seen.add(`${a} ${b}`);
+    }
+    for (const phrase of seen) counts.set(phrase, (counts.get(phrase) ?? 0) + 1);
+  }
+  return [...counts.entries()].filter(([, n]) => n >= 2).sort((a, b) => b[1] - a[1]).slice(0, limit).map(([phrase]) => phrase);
+}
+
+/** Up to `limit` product photos (https), one per product, from a Shopify `/products.json` answer. */
+export function productPhotos(raw: unknown, limit = 4): string[] {
+  const products = (raw as { products?: unknown } | null)?.products;
+  if (!Array.isArray(products)) return [];
+  const photos: string[] = [];
+  for (const product of products) {
+    const src = (product as { images?: Array<{ src?: unknown }> }).images?.[0]?.src;
+    const url = safePhotoUrl(src);
+    if (url && !photos.includes(url)) photos.push(url);
+    if (photos.length >= limit) break;
+  }
+  return photos;
+}
+
 /** Counts and prices from a Shopify `/products.json` answer; null when it is not one. */
 export function productStats(raw: unknown): ProductStats | null {
   const products = (raw as { products?: unknown } | null)?.products;
   if (!Array.isArray(products) || !products.length) return null;
   const prices: number[] = [];
   const titles: string[] = [];
+  const allTitles: string[] = [];
   for (const product of products) {
     const row = product as { title?: unknown; variants?: Array<{ price?: unknown }> };
     const price = Number(row.variants?.[0]?.price);
     if (Number.isFinite(price) && price > 0) prices.push(price);
-    if (typeof row.title === "string" && titles.length < 8) titles.push(row.title.slice(0, 120));
+    if (typeof row.title === "string") {
+      allTitles.push(row.title);
+      if (titles.length < 8) titles.push(row.title.slice(0, 120));
+    }
   }
   if (!prices.length) return null;
   prices.sort((a, b) => a - b);
-  return { count: products.length, priceMin: prices[0]!, priceMedian: prices[Math.floor(prices.length / 2)]!, priceMax: prices[prices.length - 1]!, sampleTitles: titles };
+  return { count: products.length, priceMin: prices[0]!, priceMedian: prices[Math.floor(prices.length / 2)]!, priceMax: prices[prices.length - 1]!, sampleTitles: titles, topPhrases: topPhrases(allTitles) };
 }
 
 const attr = (tag: string, name: string) => tag.match(new RegExp(`${name}=["']([^"']*)["']`, "i"))?.[1] ?? null;
@@ -117,7 +155,7 @@ export function findBrand(html: string, base: URL): ProposalBrand {
   const candidates: Array<string | null> = [];
   for (const block of html.matchAll(/<script[^>]+application\/ld\+json[^>]*>([\s\S]*?)<\/script>/gi)) {
     const logo = block[1]!.match(/"logo"\s*:\s*(?:"([^"]+)"|\{[^}]*?"url"\s*:\s*"([^"]+)")/);
-    if (logo) candidates.push((logo[1] ?? logo[2] ?? "").replace(/\\\//g, "/"));
+    if (logo) candidates.push((logo[1] ?? logo[2] ?? "").replace(/\\\//g, "/").replace(/\\u([0-9a-f]{4})/gi, (_m, hex: string) => String.fromCharCode(parseInt(hex, 16))));
   }
   for (const tag of html.match(/<img\b[^>]*>/gi) ?? []) {
     if (/logo/i.test(`${attr(tag, "class") ?? ""} ${attr(tag, "alt") ?? ""} ${attr(tag, "src") ?? ""}`)) {
@@ -140,6 +178,10 @@ export type SiteFacts = {
   brand: ProposalBrand;
   trackers: Trackers | null;
   products: ProductStats | null;
+  /** Their own product photos (kept out of what the AI is sent). */
+  photos: string[];
+  /** What Google suggests when people start typing their products and name, read on the day. */
+  searchSuggestions: SearchSuggestions[];
   /** What could not be read, so the draft says "we did not see" and never guesses. */
   unreadable: string[];
 };

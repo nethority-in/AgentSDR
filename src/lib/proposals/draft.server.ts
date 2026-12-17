@@ -37,12 +37,15 @@ export async function draftProposalFromWebsite(
   if (existing.status === "published") return { ok: false, status: 409, error: "Unpublish the proposal before drafting it again: a published page is not overwritten" };
 
   const name = company.name || company.domain;
-  const facts = await researchSite(company.domain);
+  const facts = await researchSite(company.domain, company.name ?? "");
   if (!facts.pages.length) return { ok: false, status: 502, error: `Could not open ${company.domain}, so there is nothing to draft from. Fill the proposal in by hand.` };
 
   // Their logo and colour come with the research, whether or not the AI then writes anything:
   // keep any the person already set.
   const brand = existing.content.brand?.logoUrl || existing.content.brand?.color ? existing.content.brand : facts.brand;
+  const photos = existing.content.photos?.length ? existing.content.photos : facts.photos;
+  const { photos: _photos, ...factsForAi } = facts;
+  void _photos;
   const knowledge = await agentKnowledge(null).catch(() => []);
   const knowledgeText = knowledge.map((document) => `## ${document.title}\n${document.content}`).join("\n\n").slice(0, MAX_KNOWLEDGE_CHARS);
 
@@ -63,7 +66,7 @@ export async function draftProposalFromWebsite(
         company_domain: company.domain,
         organization_name: who.organizationName,
         sender_name: sender.name || who.organizationName,
-        site_json: JSON.stringify(facts),
+        site_json: JSON.stringify(factsForAi),
         has_knowledge: knowledgeText ? "yes" : null,
         knowledge: knowledgeText || null,
       }),
@@ -80,14 +83,14 @@ export async function draftProposalFromWebsite(
     const parsed = proposalFromDraftOutput(completion.text, name, sender);
     if (parsed.ok) content = parsed.content;
   } catch (error) {
-    await saveProposal(companyId, { content: { ...existing.content, brand } });
+    await saveProposal(companyId, { content: { ...existing.content, brand, ...(photos.length ? { photos } : {}) } });
     return { ok: false, status: 502, error: error instanceof Error ? error.message : "The AI could not write a draft" };
   }
   if (!content) {
-    await saveProposal(companyId, { content: { ...existing.content, brand } });
+    await saveProposal(companyId, { content: { ...existing.content, brand, ...(photos.length ? { photos } : {}) } });
     return { ok: false, status: 502, error: "The AI could not write a draft" };
   }
-  const saved = await saveProposal(companyId, { content: { ...content, brand } });
+  const saved = await saveProposal(companyId, { content: { ...content, brand, ...(photos.length ? { photos } : {}) } });
   if (!saved) return { ok: false, status: 404, error: "Company not found" };
   return { ok: true, proposal: saved, pagesRead: facts.pages.map((page) => page.url), unreadable: facts.unreadable };
 }

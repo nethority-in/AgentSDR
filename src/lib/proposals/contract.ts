@@ -44,6 +44,8 @@ export type ProposalContent = {
   ctaLabel: string;
   footer: string;
   brand?: ProposalBrand;
+  /** Their own product photos for the top of the page (https addresses). */
+  photos?: string[];
 };
 
 export type ProposalSender = { name: string; email: string; role: string };
@@ -76,8 +78,26 @@ export function readableOn(hex: string): "#000000" | "#ffffff" {
   return 0.2126 * r! + 0.7152 * g! + 0.0722 * b! > 0.4 ? "#000000" : "#ffffff";
 }
 
-/** An https address for a logo, or null. Nothing else is ever loaded into the page. */
+/** The largest uploaded logo kept in a page, as base64 text (about 200 KB of file). */
+export const MAX_UPLOADED_LOGO_CHARS = 280_000;
+
+/** Photos shown at the top of the page: https addresses only, at most this many. */
+export const MAX_PHOTOS = 4;
+
+export function safePhotoUrl(value: unknown): string | null {
+  if (typeof value !== "string" || value.length > 700) return null;
+  try {
+    const url = new URL(value.trim());
+    return url.protocol === "https:" ? url.toString() : null;
+  } catch {
+    return null;
+  }
+}
+
+/** An https address for a logo, or an uploaded image, or null. Nothing else is ever loaded into the page. */
 export function safeLogoUrl(value: unknown): string | null {
+  // An uploaded logo (PNG, JPG, WebP or SVG) is kept inside the page as a data address.
+  if (typeof value === "string" && value.length <= MAX_UPLOADED_LOGO_CHARS && /^data:image\/(png|jpeg|webp|svg\+xml);base64,[A-Za-z0-9+/=]+$/.test(value)) return value;
   if (typeof value !== "string" || value.length > 500) return null;
   try {
     const url = new URL(value.trim());
@@ -225,7 +245,8 @@ export function parseProposalContent(raw: unknown): ParsedContent {
   }
   const brandInput = input.brand && typeof input.brand === "object" ? (input.brand as Record<string, unknown>) : null;
   const brand: ProposalBrand | undefined = brandInput ? { logoUrl: safeLogoUrl(brandInput.logoUrl), color: normalizeHex(brandInput.color) } : undefined;
-  return { ok: true, content: { ...(brand ? { brand } : {}), kicker: kicker!, headline: headline!, intro: intro!, stats, sections, ctaTitle: ctaTitle!, ctaBody: ctaBody!, ctaLabel: ctaLabel!, footer: footer! } };
+  const photos = Array.isArray(input.photos) ? input.photos.map(safePhotoUrl).filter((url): url is string => !!url).slice(0, MAX_PHOTOS) : [];
+  return { ok: true, content: { ...(brand ? { brand } : {}), ...(photos.length ? { photos } : {}), kicker: kicker!, headline: headline!, intro: intro!, stats, sections, ctaTitle: ctaTitle!, ctaBody: ctaBody!, ctaLabel: ctaLabel!, footer: footer! } };
 }
 
 /** Why a proposal cannot go live yet, or null when it can. */

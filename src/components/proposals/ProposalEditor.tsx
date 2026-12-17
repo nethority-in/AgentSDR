@@ -37,6 +37,15 @@ export default function ProposalEditor({ company, organizationName, initial, sta
   const url = typeof window === "undefined" ? `/for/${slug}` : `${window.location.origin}/for/${slug}`;
 
   const edit = (patch: Partial<ProposalContent>) => { setContent((current) => ({ ...current, ...patch })); setDirty(true); setNotice(""); };
+  const [photoText, setPhotoText] = useState((initial.content.photos ?? []).join("\n"));
+  function uploadLogo(file: File) {
+    if (!/^image\/(png|jpeg|webp|svg\+xml)$/.test(file.type)) { setError("The logo must be a PNG, JPG, WebP or SVG file"); return; }
+    if (file.size > 200_000) { setError("That logo file is over 200 KB: use a smaller one"); return; }
+    const reader = new FileReader();
+    reader.onload = () => { setError(""); edit({ brand: { logoUrl: String(reader.result), color: content.brand?.color ?? null } }); };
+    reader.onerror = () => setError("Could not read that file");
+    reader.readAsDataURL(file);
+  }
   const editSender = (patch: Partial<ProposalSender>) => { setSender((current) => ({ ...current, ...patch })); setDirty(true); setNotice(""); };
 
   /** Blank lines in a section's points are typing room in the editor, not points. */
@@ -72,6 +81,7 @@ export default function ProposalEditor({ company, organizationName, initial, sta
       const data = await response.json();
       if (!response.ok) throw new Error(data.error ?? "Could not write a draft");
       setContent(data.content);
+      setPhotoText((data.content.photos ?? []).join("\n"));
       setDirty(false);
       const pages = (data.pagesRead as string[]).length;
       const missing = (data.unreadable as string[]).filter((line) => !line.startsWith("Ad accounts")).length;
@@ -150,15 +160,22 @@ export default function ProposalEditor({ company, organizationName, initial, sta
               <FrameHeader title="Their look" description="Their logo and main colour, read from their site. Change or clear them if they are wrong." />
               <FramePanel className="grid grid-cols-1 gap-3 p-4 sm:grid-cols-[1fr_12rem] sm:items-end">
                 <div className="flex items-end gap-3">
-                  <TextField className="flex-1" label="Logo address (https)" value={content.brand?.logoUrl ?? ""} placeholder="https://…/logo.png" onChange={(logoUrl) => edit({ brand: { logoUrl: logoUrl.trim() || null, color: content.brand?.color ?? null } })} />
+                  <TextField className="flex-1" label="Logo address (https)" value={content.brand?.logoUrl?.startsWith("data:") ? "" : content.brand?.logoUrl ?? ""} placeholder={content.brand?.logoUrl?.startsWith("data:") ? "Uploaded file (type a link to replace it)" : "https://…/logo.png"} onChange={(logoUrl) => edit({ brand: { logoUrl: logoUrl.trim() || null, color: content.brand?.color ?? null } })} />
                   {content.brand?.logoUrl && (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img src={content.brand.logoUrl} alt="" referrerPolicy="no-referrer" className="h-10 max-w-28 shrink-0 object-contain" />
                   )}
+                  <label className="inline-flex h-9 shrink-0 cursor-pointer items-center rounded-lg border border-stroke-soft-200 px-3 text-label-sm text-text-sub-600 hover:bg-bg-weak-50">
+                    Upload
+                    <input type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml,.svg" className="sr-only" onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ""; if (file) uploadLogo(file); }} />
+                  </label>
                 </div>
                 <div className="flex items-end gap-2">
                   <TextField className="flex-1" label="Colour" value={content.brand?.color ?? ""} placeholder="#e91e63" onChange={(color) => edit({ brand: { logoUrl: content.brand?.logoUrl ?? null, color: color.trim() || null } })} />
                   <input type="color" aria-label="Pick a colour" value={/^#[0-9a-f]{6}$/i.test(content.brand?.color ?? "") ? content.brand!.color! : "#335cff"} onChange={(event) => edit({ brand: { logoUrl: content.brand?.logoUrl ?? null, color: event.target.value } })} className="h-9 w-10 cursor-pointer rounded border border-stroke-soft-200 bg-transparent p-0.5" />
+                </div>
+                <div className="sm:col-span-2">
+                  <Area label="Photos at the top (one https link per line, up to 4)" value={photoText} onChange={(text) => { setPhotoText(text); edit({ photos: text.split("\n").map((line) => line.trim()).filter((line) => /^https:\/\//i.test(line)).slice(0, 4) }); }} hint="Their own product photos, read from their store. Remove a line to remove a photo." />
                 </div>
               </FramePanel>
             </Frame>

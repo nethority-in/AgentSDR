@@ -1,6 +1,6 @@
 import "server-only";
 import { assertPublicUrl } from "@/lib/grid/runners/http";
-import { findBrand, findPolicyLinks, findTrackers, htmlToText, metaDescription, pageTitle, productStats, type SiteFacts } from "./research";
+import { findBrand, findPolicyLinks, findTrackers, htmlToText, metaDescription, pageTitle, productPhotos, productStats, type SearchSuggestions, type SiteFacts } from "./research";
 
 const FETCH_TIMEOUT_MS = 10_000;
 const MAX_BYTES = 1_500_000;
@@ -56,16 +56,38 @@ export async function fetchPublicText(start: string): Promise<{ url: string; bod
 }
 
 /**
+ * What Google itself suggests when people start typing `seed`: the public
+ * autocomplete, no account needed. `country` is a two-letter Google region
+ * ("in") or null. Empty when it cannot be read.
+ */
+export async function googleSuggestions(seed: string, country: string | null): Promise<string[]> {
+  try {
+    const url = new URL("https://suggestqueries.google.com/complete/search");
+    url.searchParams.set("client", "firefox");
+    url.searchParams.set("hl", "en");
+    if (country) url.searchParams.set("gl", country);
+    url.searchParams.set("q", seed);
+    const response = await fetch(url, { signal: AbortSignal.timeout(6_000), headers: { "User-Agent": "Mozilla/5.0 (compatible; AgentSDR-research/1.0)" } });
+    if (!response.ok) return [];
+    const data = (await response.json()) as unknown;
+    const list = Array.isArray(data) && Array.isArray(data[1]) ? (data[1] as unknown[]) : [];
+    return list.filter((entry): entry is string => typeof entry === "string").slice(0, 10);
+  } catch {
+    return [];
+  }
+}
+
+/**
  * What a company's public site shows: the home page, up to three of its
  * policy or about pages, the tags its code carries and, on Shopify, the
  * product list. Anything unreadable is named in `unreadable` so a draft says
  * "we did not see" instead of guessing.
  */
-export async function researchSite(domain: string): Promise<SiteFacts> {
+export async function researchSite(domain: string, companyName = ""): Promise<SiteFacts> {
   const unreadable: string[] = [];
   const origin = `https://${domain}`;
   const home = await fetchPublicText(`${origin}/`);
-  const facts: SiteFacts = { domain, readOn: new Date().toISOString().slice(0, 10), pages: [], brand: { logoUrl: null, color: null }, trackers: null, products: null, unreadable };
+  const facts: SiteFacts = { domain, readOn: new Date().toISOString().slice(0, 10), pages: [], brand: { logoUrl: null, color: null }, trackers: null, products: null, photos: [], searchSuggestions: [], unreadable };
   if (!home) {
     unreadable.push(`The home page of ${domain} could not be opened`);
     return facts;
@@ -86,7 +108,9 @@ export async function researchSite(domain: string): Promise<SiteFacts> {
     const list = await fetchPublicText(`${base.origin}/products.json?limit=250`);
     if (list) {
       try {
-        facts.products = productStats(JSON.parse(list.body));
+        const parsed = JSON.parse(list.body) as unknown;
+        facts.products = productStats(parsed);
+        facts.photos = productPhotos(parsed);
       } catch {
         unreadable.push("The product list could not be read");
       }
@@ -94,6 +118,12 @@ export async function researchSite(domain: string): Promise<SiteFacts> {
       unreadable.push("The product list is not public");
     }
   }
+  // Google's own suggestions for the brand and for what they sell: the words buyers type.
+  const country = /₹|\.in$/i.test(`${domain} ${facts.pages[0]?.text ?? ""}`) ? "in" : null;
+  const seeds = [...new Set([(companyName || domain.replace(/^www\./, "").split(".")[0]!).toLowerCase(), ...(facts.products?.topPhrases ?? [])])].slice(0, 5);
+  const results = await Promise.all(seeds.map(async (seed): Promise<SearchSuggestions> => ({ seed, suggestions: await googleSuggestions(seed, country) })));
+  facts.searchSuggestions = results.filter((entry) => entry.suggestions.length);
+  if (!facts.searchSuggestions.length) unreadable.push("Google's search suggestions could not be read");
   unreadable.push("Ad accounts, spend, conversions and margins are not public, so none are shown");
   return facts;
 }
