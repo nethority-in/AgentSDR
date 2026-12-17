@@ -63,6 +63,9 @@ export default function ProposalPanel({ companyId, proposal }: { companyId: stri
             )}
           </div>
         )}
+        {proposal?.status === "published" && (
+          <p className="mt-3 text-paragraph-xs text-text-sub-600">Put <code className="rounded bg-bg-weak-50 px-1">{"{{proposal_link}}"}</code> in an email, LinkedIn or WhatsApp message to send each person at this company their link. People at companies with no published proposal get an empty link, so use it in a campaign of companies that all have one.</p>
+        )}
       </FramePanel>
     </Frame>
   );

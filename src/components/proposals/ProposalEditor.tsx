@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { RiAddLine, RiDeleteBinLine, RiEyeLine, RiFileCopyLine } from "@remixicon/react";
+import { RiAddLine, RiDeleteBinLine, RiEyeLine, RiFileCopyLine, RiSparklingLine } from "@remixicon/react";
 import * as Button from "@/components/alignui/button";
 import * as Textarea from "@/components/alignui/textarea";
 import { Frame, FrameHeader, FramePanel } from "@/components/analytics/kit/Frame";
@@ -62,6 +62,27 @@ export default function ProposalEditor({ company, organizationName, initial }: {
     }
   }
 
+  async function draftFromWebsite() {
+    if (!window.confirm("Read their website and write a new draft? This replaces what is in the editor now.")) return;
+    setBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      const response = await fetch(`/api/leads/companies/${company.id}/proposal/draft`, { method: "POST" });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error ?? "Could not write a draft");
+      setContent(data.content);
+      setDirty(false);
+      const pages = (data.pagesRead as string[]).length;
+      const missing = (data.unreadable as string[]).filter((line) => !line.startsWith("Ad accounts")).length;
+      setNotice(`Draft written from ${pages} page${pages === 1 ? "" : "s"} of their site${missing ? ` (${missing} could not be read)` : ""}. Check every claim against their site, then fill each [[placeholder]].`);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not write a draft");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   const save = async () => { if (await send({ content, sender }, "Saved")) setDirty(false); };
   const publish = async () => {
     if (dirty && !(await send({ content, sender }, "Saved"))) return;
@@ -91,6 +112,7 @@ export default function ProposalEditor({ company, organizationName, initial }: {
           description={placeholders.length ? `${placeholders.length} placeholder${placeholders.length === 1 ? "" : "s"} like ${placeholders[0]} still to fill in. It cannot be published until they are gone.` : "Nothing left to fill in. Check each claim against what you actually saw."}
           actions={
             <>
+              {status === "draft" && <Button.Root variant="neutral" mode="stroke" size="small" disabled={busy} onClick={() => void draftFromWebsite()}><Button.Icon as={RiSparklingLine} />{busy ? "Working…" : "Draft from their website"}</Button.Root>}
               <Button.Root variant="neutral" mode="stroke" size="small" onClick={() => setPreview((value) => !value)}><Button.Icon as={RiEyeLine} />{preview ? "Back to editing" : "Preview"}</Button.Root>
               <Button.Root variant="neutral" mode="stroke" size="small" disabled={busy || !dirty} onClick={() => void save()}>Save</Button.Root>
               {status === "published"

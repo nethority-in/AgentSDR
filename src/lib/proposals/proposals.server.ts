@@ -4,6 +4,7 @@ import { and, eq, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { organizations } from "@/lib/auth/schema";
 import { companies } from "@/lib/leads/schema";
+import { publicAppUrl } from "@/lib/http/publicAppUrl";
 import { currentOrganizationId, inOrg, runInOrganization } from "@/lib/tenancy/scope";
 import { companyProposals } from "./schema";
 import {
@@ -18,6 +19,31 @@ import {
 export type ProposalRow = typeof companyProposals.$inferSelect;
 
 const newSlug = () => randomBytes(SLUG_LENGTH).toString("base64url").slice(0, SLUG_LENGTH);
+
+/** The merge field a message uses to link the proposal: `{{proposal_link}}`. */
+export const PROPOSAL_LINK_FIELD = "proposal_link";
+
+/**
+ * Keeps `{{proposal_link}}` in step with the proposal. Every channel builds its
+ * merge fields from the company's imported data (`companies.raw`), so putting
+ * the link there makes the token work in email, LinkedIn and WhatsApp
+ * messages with no other change. A draft or removed proposal has no link.
+ */
+async function syncProposalLink(companyId: string, link: string | null) {
+  await db
+    .update(companies)
+    .set({
+      raw: link
+        ? sql`${companies.raw} || jsonb_build_object(${PROPOSAL_LINK_FIELD}::text, ${link}::text)`
+        : sql`${companies.raw} - ${PROPOSAL_LINK_FIELD}::text`,
+    })
+    .where(and(inOrg(companies), eq(companies.id, companyId)));
+}
+
+export const proposalUrl = (slug: string): string | null => {
+  const origin = publicAppUrl();
+  return origin ? `${origin}/for/${slug}` : null;
+};
 
 export async function getProposalForCompany(companyId: string): Promise<ProposalRow | null> {
   const [row] = await db.select().from(companyProposals).where(and(inOrg(companyProposals), eq(companyProposals.companyId, companyId))).limit(1);
@@ -71,12 +97,14 @@ export async function setProposalStatus(companyId: string, status: "draft" | "pu
     const blocker = publishBlocker(current.content);
     if (blocker) return { ok: false, status: 409, error: blocker };
     if (!current.senderEmail.trim()) return { ok: false, status: 409, error: "Add the sender's email so the reply button works" };
+    if (!publicAppUrl()) return { ok: false, status: 409, error: "The app's public address (BETTER_AUTH_URL) is not set, so there is no link to send" };
   }
   const [row] = await db
     .update(companyProposals)
     .set({ status, publishedAt: status === "published" ? current.publishedAt ?? new Date() : current.publishedAt, updatedAt: new Date() })
     .where(and(inOrg(companyProposals), eq(companyProposals.id, current.id)))
     .returning();
+  await syncProposalLink(companyId, status === "published" ? proposalUrl(row.slug) : null);
   return { ok: true, proposal: row };
 }
 
@@ -86,6 +114,7 @@ export async function replaceSlug(companyId: string): Promise<ProposalRow | null
     .set({ slug: newSlug(), updatedAt: new Date() })
     .where(and(inOrg(companyProposals), eq(companyProposals.companyId, companyId)))
     .returning();
+  if (row && row.status === "published") await syncProposalLink(companyId, proposalUrl(row.slug));
   return row ?? null;
 }
 

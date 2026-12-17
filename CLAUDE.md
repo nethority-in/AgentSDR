@@ -101,6 +101,35 @@ LinkedIn `JobRun`/`JobLog` are platform-wide (the cron covers every
 organization), so only the **platform operator** — an owner or admin of the
 initial organization (`metadata.initial`) — sees them (`isPlatformOperator`).
 
+## People groups, Companies and proposals
+
+**People groups** (`people_groups` / `people_group_members`,
+`scripts/add-people-groups.ts`, `src/lib/leads/groups.server.ts`): named lists of
+people. The People import can put its file into a group (existing or new), People
+filters by group, and every campaign's "Add from People" picker can add a whole
+group (only those reachable on its channel, in chunks of 500). Hand-maintained like
+the other lead tables.
+
+**Companies** (sidebar → `/companies`, `/companies/[id]`): the company list, a
+company page (edit name, domain, LinkedIn; its contacts; the campaigns they are in)
+and its proposal. The Leads page's Companies tab is unchanged.
+
+**Proposals** (`company_proposals`, `scripts/add-company-proposals.ts`,
+`src/lib/proposals/`): one private page per company, public at `/for/<slug>` (public
+in `proxy.ts`; the 24-character slug is the credential and finds the organization
+like a booking code; only published ones open; `noindex`). `contract.ts` is the shape,
+the starting template and the publish check: the template is full of `[[placeholders]]`
+and a proposal cannot be published until none is left, and needs a sender email. Publishing
+writes `proposal_link` into `companies.raw`, so `{{proposal_link}}` works in email,
+LinkedIn and WhatsApp messages with no other change (an unpublished company's
+people get an empty link). "Draft from their website" (`draft.server.ts`) reads the
+public site (`research.server.ts`: home page, up to three policy/about pages, page-code
+tags, Shopify product list; private addresses refused at every redirect), uses the
+organization's "always include" Knowledge for OUR side, and writes only a draft
+through the `proposals/draft-*` prompts: facts about them only from the pages, a
+`[[placeholder]]` for anything it was not shown, nothing about their ad accounts.
+A person checks it before it is published; a published page is never overwritten.
+
 ## Outreach merge fields
 
 Lead columns beyond Email / First Name / Last Name / Name / Company are not
