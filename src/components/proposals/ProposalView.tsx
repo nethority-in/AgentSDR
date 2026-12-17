@@ -130,6 +130,16 @@ export default function ProposalView({ proposal }: { proposal: PublicProposal })
                 </div>
               </div>
             )}
+            {motion && (
+              <div className="pp-logo-top" data-reveal data-from="zoom">
+                {logo ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={logo} alt={proposal.companyName} referrerPolicy="no-referrer" />
+                ) : (
+                  <span>{proposal.companyName}</span>
+                )}
+              </div>
+            )}
             <p className="pp-kicker" data-reveal>{content.kicker}</p>
             <h1 className="pp-h1" data-reveal style={{ "--d": "80ms" } as React.CSSProperties}><Highlight text={content.headline} /></h1>
             <p className="pp-intro" data-reveal style={{ "--d": "160ms" } as React.CSSProperties}>{content.intro}</p>

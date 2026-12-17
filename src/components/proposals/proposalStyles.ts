@@ -99,7 +99,8 @@ html:has(.pp.m3d){scroll-behavior:smooth}
 .m3d .pp-top:hover,.m3d .pp-top:focus-within{width:300px;box-shadow:30px 0 80px -30px rgba(0,0,0,.9)}
 .m3d .pp-top .pp-wrap{width:100%;max-width:none;height:100%;padding:22px 18px;flex-direction:column;align-items:stretch;gap:22px}
 .m3d .pp-progress{position:absolute;left:auto;right:0;top:0;width:3px;height:calc(var(--sp,0) * 100%);background:linear-gradient(180deg,var(--accent),var(--accent-on-dark));box-shadow:0 0 14px var(--accent)}
-.m3d .pp-brand{min-height:44px;font-size:0;gap:12px;white-space:nowrap}
+.m3d .pp-brand{min-height:44px;font-size:0;gap:12px;white-space:nowrap;opacity:0;pointer-events:none;transition:opacity .25s}
+.m3d .pp-top:hover .pp-brand,.m3d .pp-top:focus-within .pp-brand{opacity:1;pointer-events:auto}
 .m3d .pp-top:hover .pp-brand,.m3d .pp-top:focus-within .pp-brand{font-size:15px}
 .m3d .pp-brand img{background:#fff;border-radius:10px;padding:3px 8px;height:44px;max-width:52px;object-fit:contain}
 .m3d .pp-top:hover .pp-brand img{max-width:150px}
@@ -119,6 +120,11 @@ html:has(.pp.m3d){scroll-behavior:smooth}
 .m3d .pp-top .pp-btn::before{content:"✉";font-size:19px}
 .m3d .pp-top:hover .pp-btn,.m3d .pp-top:focus-within .pp-btn{font-size:14px;width:100%;height:auto;padding:12px 18px}
 .m3d .pp-top:hover .pp-btn::before,.m3d .pp-top:focus-within .pp-btn::before{content:none}
+
+/* their logo, large and centred at the top of the page */
+.m3d .pp-logo-top{display:flex;justify-content:center;margin:0 0 clamp(28px,4vw,56px)}
+.m3d .pp-logo-top img{height:clamp(54px,5.2vw,84px);max-width:min(80vw,360px);object-fit:contain;background:#fff;border-radius:18px;padding:12px 26px;box-shadow:0 0 0 1px var(--line),0 24px 60px -20px var(--accent)}
+.m3d .pp-logo-top span{font-size:clamp(22px,2.4vw,34px);font-weight:700;letter-spacing:-.02em}
 
 /* hero */
 .m3d .pp-hero{position:relative;padding:88px 0 56px;perspective:1200px}
@@ -230,9 +236,9 @@ html:has(.pp.m3d){scroll-behavior:smooth}
   .m3d .pp-top,.m3d .pp-top:hover,.m3d .pp-top:focus-within{position:sticky;top:0;bottom:auto;width:100%;display:block;overflow:visible;border-right:0;border-bottom:1px solid var(--line);box-shadow:none}
   .m3d .pp-top .pp-wrap{flex-direction:row;flex-wrap:wrap;align-items:center;height:auto;padding:10px clamp(16px,4vw,32px);gap:8px 14px}
   .m3d .pp-progress{left:0;right:auto;top:auto;bottom:0;height:3px;width:calc(var(--sp,0) * 100%)}
-  .m3d .pp-brand,.m3d .pp-top:hover .pp-brand{font-size:14px;flex:1}
-  .m3d .pp-brand img,.m3d .pp-top:hover .pp-brand img{max-width:150px;height:36px}
-  .m3d .pp-nav{display:flex;flex-direction:row;overflow:auto;order:3;width:100%;flex:none;justify-content:flex-start;gap:4px}
+  .m3d .pp-brand{display:none}
+  .m3d .pp-top .pp-wrap{flex-wrap:nowrap}
+  .m3d .pp-nav{display:flex;flex-direction:row;overflow:auto;flex:1;min-width:0;justify-content:flex-start;gap:4px}
   .m3d .pp-nav a,.m3d .pp-top:hover .pp-nav a{font-size:13px;padding:6px 12px;border-radius:999px}
   .m3d .pp-nav a::before{content:none}
   .m3d .pp-nav a.on{background:var(--accent-soft);box-shadow:0 0 0 1px var(--accent-soft-dark) inset}
