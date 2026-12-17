@@ -7,7 +7,7 @@ import * as Textarea from "@/components/alignui/textarea";
 import { Frame, FrameHeader, FramePanel } from "@/components/analytics/kit/Frame";
 import { FormError, TextField } from "@/components/calls/fields";
 import { PageContainer, PageHeader } from "@/components/page/PageHeader";
-import { findPlaceholders, LIMITS, newSectionId, type ProposalContent, type ProposalSender, type ProposalStatus } from "@/lib/proposals/contract";
+import { findPlaceholders, LIMITS, newSectionId, SECTION_LAYOUTS, type ProposalContent, type ProposalSender, type ProposalStatus } from "@/lib/proposals/contract";
 import ProposalView from "./ProposalView";
 
 type Initial = { slug: string; status: ProposalStatus; content: ProposalContent; sender: ProposalSender; viewCount: number; lastViewedAt: string | null };
@@ -40,7 +40,7 @@ export default function ProposalEditor({ company, organizationName, initial, sta
   const editSender = (patch: Partial<ProposalSender>) => { setSender((current) => ({ ...current, ...patch })); setDirty(true); setNotice(""); };
 
   /** Blank lines in a section's points are typing room in the editor, not points. */
-  const tidy = (current: ProposalContent): ProposalContent => ({ ...current, sections: current.sections.map((section) => ({ ...section, items: section.items.filter((item) => item.trim()) })) });
+  const tidy = (current: ProposalContent): ProposalContent => ({ ...current, sections: current.sections.map((section) => ({ ...section, items: section.items.filter((item) => item.trim()), ...(section.aside ? { aside: { ...section.aside, items: section.aside.items.filter((item) => item.trim()) } } : {}) })) });
 
   async function send(body: Record<string, unknown>, done: string) {
     setBusy(true);
@@ -206,7 +206,22 @@ export default function ProposalEditor({ company, organizationName, initial, sta
                 <FramePanel className="space-y-3 p-4">
                   <TextField label="Title" value={section.title} onChange={(title) => setSection(index, { title })} />
                   <Area label="Text" value={section.body} onChange={(body) => setSection(index, { body })} />
-                  <Area label="Points, one per line" value={section.items.join("\n")} rows={4} onChange={(value) => setSection(index, { items: value.split("\n").slice(0, LIMITS.items) })} />
+                  <Area label="Points, one per line" value={section.items.join("\n")} rows={4} hint={'Write "Bold lead-in | the rest of the point" to bold the start. In a title, *words in stars* are highlighted.'} onChange={(value) => setSection(index, { items: value.split("\n").slice(0, LIMITS.items) })} />
+                  <div>
+                    <label className="mb-1.5 block text-label-sm text-text-strong-950">How the points look</label>
+                    <select value={section.layout ?? "rows"} onChange={(event) => setSection(index, { layout: event.target.value as (typeof SECTION_LAYOUTS)[number] })} className="h-9 rounded-lg border border-stroke-soft-200 bg-bg-white-0 px-2 text-paragraph-sm">
+                      <option value="rows">Numbered rows</option>
+                      <option value="arrows">Arrows with a bold lead-in</option>
+                      <option value="checks">Ticks</option>
+                      <option value="chips">Tags</option>
+                    </select>
+                  </div>
+                  <TextField label="Source line (small, under the section)" value={section.note ?? ""} placeholder="The pages we read, and the date" onChange={(note) => setSection(index, { note })} />
+                  <div className="rounded-lg border border-stroke-soft-200 p-3">
+                    <p className="mb-2 text-label-sm text-text-strong-950">Dark box beside it (optional)</p>
+                    <TextField label="Box title" value={section.aside?.title ?? ""} placeholder="What stays with you" onChange={(title) => setSection(index, { aside: { title, items: section.aside?.items ?? [] } })} />
+                    <Area label="Box points, one per line" value={(section.aside?.items ?? []).join("\n")} rows={3} onChange={(value) => setSection(index, { aside: { title: section.aside?.title ?? "", items: value.split("\n").slice(0, LIMITS.items) } })} />
+                  </div>
                 </FramePanel>
               </Frame>
             ))}

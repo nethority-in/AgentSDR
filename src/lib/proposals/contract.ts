@@ -8,7 +8,27 @@ export const PROPOSAL_STATUSES = ["draft", "published"] as const;
 export type ProposalStatus = (typeof PROPOSAL_STATUSES)[number];
 
 export type ProposalStat = { value: string; label: string; source: string };
-export type ProposalSection = { id: string; title: string; body: string; items: string[] };
+/** How a section's points are laid out: numbered rows (default), tags, ticks, arrows with a bold lead-in. */
+export const SECTION_LAYOUTS = ["rows", "chips", "checks", "arrows"] as const;
+export type SectionLayout = (typeof SECTION_LAYOUTS)[number];
+
+/** The dark card beside a section (for example "What stays with you"). */
+export type SectionAside = { title: string; items: string[] };
+
+/**
+ * A section of the page. A point may be written "Lead-in | the rest": the lead-in
+ * is shown bold (rows and arrows). `note` is the small source line under it. In
+ * a title, `*words*` are highlighted in the page's colour.
+ */
+export type ProposalSection = {
+  id: string;
+  title: string;
+  body: string;
+  items: string[];
+  layout?: SectionLayout;
+  note?: string;
+  aside?: SectionAside;
+};
 
 /** How the company's own page looks: its logo and main colour, read from its site. Both optional. */
 export type ProposalBrand = { logoUrl: string | null; color: string | null };
@@ -88,36 +108,42 @@ export function defaultProposalContent(companyName: string, sender: ProposalSend
     sections: [
       {
         id: newSectionId(),
-        title: `What we saw from outside`,
+        title: `What we saw from *outside*`,
         body: `[[What is already right on ${companyName}'s side, then where results are slipping. Only things we read ourselves.]]`,
-        items: ["[[Something already working]]", "[[Something slipping, with where we saw it]]"],
+        items: ["[[Something already working | what we read and where]]", "[[Something slipping | what we saw, and on which pages]]"],
+        layout: "arrows",
+        note: "[[The pages and sources read, and the date]]",
       },
       {
         id: newSectionId(),
-        title: `What we would do`,
+        title: `What we would *do*`,
         body: `[[Our plan for ${companyName} in plain words.]]`,
-        items: ["[[First thing]]", "[[Second thing]]", "[[Third thing]]"],
+        items: ["[[First thing | what it is and why]]", "[[Second thing | what it is and why]]", "[[Third thing | what it is and why]]"],
+        layout: "rows",
+        aside: { title: "What stays with you", items: ["[[Something that stays theirs, for example their accounts and data]]", "[[Something they approve]]"] },
       },
       {
         id: newSectionId(),
-        title: "The first 30 days",
+        title: "The first *30 days*, step by step",
         body: "",
-        items: ["[[Day 0: what is agreed]]", "[[Days 1 to 5: what we set up]]", "[[Days 6 to 30: what we run and how we report]]"],
+        items: ["[[Day 0 | what is agreed]]", "[[Days 1 to 5 | what we set up]]", "[[Days 6 to 30 | what we run and how we report]]"],
+        layout: "rows",
       },
       {
         id: newSectionId(),
-        title: `What we need from ${companyName}`,
+        title: `What we *need* from ${companyName}`,
         body: "",
-        items: ["[[Access or information we need]]", "[[A person who approves quickly]]"],
+        items: ["[[Access or information we need | why]]", "[[A person who approves quickly | how fast]]"],
+        layout: "rows",
       },
       {
         id: newSectionId(),
-        title: "Results from our own clients",
+        title: "Results from *our own clients*",
         body: `[[Real results only, each with what it was measured on. Add: not a forecast for ${companyName}.]]`,
         items: [],
       },
     ],
-    ctaTitle: `[[Reply with the one thing we need first]]`,
+    ctaTitle: `[[Reply with the *one thing* we need first]]`,
     ctaBody: `[[What happens after they reply.]]`,
     ctaLabel: `Reply to ${sender.name || "us"}`,
     footer: `Prepared for the ${companyName} team${sender.name ? ` by ${sender.name}` : ""} · ${date}. Private: please don't share outside ${companyName}.`,
@@ -128,7 +154,7 @@ export function defaultProposalContent(companyName: string, sender: ProposalSend
 export function findPlaceholders(content: ProposalContent): string[] {
   const texts: string[] = [content.kicker, content.headline, content.intro, content.ctaTitle, content.ctaBody, content.ctaLabel, content.footer];
   for (const stat of content.stats) texts.push(stat.value, stat.label, stat.source);
-  for (const section of content.sections) texts.push(section.title, section.body, ...section.items);
+  for (const section of content.sections) texts.push(section.title, section.body, section.note ?? "", ...section.items, ...(section.aside ? [section.aside.title, ...section.aside.items] : []));
   return texts.flatMap((text) => text.match(PLACEHOLDER) ?? []);
 }
 
@@ -179,7 +205,23 @@ export function parseProposalContent(raw: unknown): ParsedContent {
     let id = typeof row.id === "string" && /^[a-z0-9]{1,16}$/i.test(row.id) ? row.id : newSectionId();
     if (seen.has(id)) id = newSectionId();
     seen.add(id);
-    sections.push({ id, title, body, items });
+    const layout = SECTION_LAYOUTS.find((candidate) => candidate === row.layout);
+    const note = text(row.note ?? "", LIMITS.long);
+    if (note === null) return { ok: false, error: "A source line is too long" };
+    let aside: SectionAside | undefined;
+    if (row.aside && typeof row.aside === "object") {
+      const box = row.aside as Record<string, unknown>;
+      const boxTitle = text(box.title, LIMITS.short);
+      if (boxTitle === null || !Array.isArray(box.items) || box.items.length > LIMITS.items) return { ok: false, error: "A side box is too long" };
+      const boxItems: string[] = [];
+      for (const entry of box.items) {
+        const value = text(entry, LIMITS.short);
+        if (value === null) return { ok: false, error: "A point in a side box is too long" };
+        boxItems.push(value);
+      }
+      if (boxTitle.trim() || boxItems.some((item) => item.trim())) aside = { title: boxTitle, items: boxItems };
+    }
+    sections.push({ id, title, body, items, ...(layout ? { layout } : {}), ...(note ? { note } : {}), ...(aside ? { aside } : {}) });
   }
   const brandInput = input.brand && typeof input.brand === "object" ? (input.brand as Record<string, unknown>) : null;
   const brand: ProposalBrand | undefined = brandInput ? { logoUrl: safeLogoUrl(brandInput.logoUrl), color: normalizeHex(brandInput.color) } : undefined;
