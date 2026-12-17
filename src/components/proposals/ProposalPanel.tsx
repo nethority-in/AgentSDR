@@ -27,6 +27,11 @@ export default function ProposalPanel({ companyId, proposal }: { companyId: stri
       if (!response.ok) throw new Error(body.error ?? "Could not start the proposal");
       // Read their website straight away: the first draft, their logo and their colour.
       // If that fails the template is still there to fill in by hand; the editor says why.
+      // Only a proposal that was just created is drafted; an existing one is opened as saved.
+      if (response.status !== 201) {
+        router.push(`/companies/${companyId}/proposal`);
+        return;
+      }
       setReading(true);
       let note = "drafted";
       try {

@@ -100,8 +100,7 @@ export default function ProposalView({ proposal }: { proposal: PublicProposal })
               // eslint-disable-next-line @next/next/no-img-element
               <img src={logo} alt={proposal.companyName} referrerPolicy="no-referrer" />
             )}
-            {logo && <span className="pp-x">×</span>}
-            <span>{proposal.organizationName}</span>
+            {!logo && <span>{proposal.companyName}</span>}
           </div>
           <nav className="pp-nav" aria-label="Sections">
             {content.sections.map((section, index) => section.title.trim() && <a key={section.id} href={`#${section.id}`}>{plain(section.title).split(",")[0]}</a>).slice(0, 8)}

@@ -58,6 +58,9 @@ export async function POST(req: NextRequest, { params }: Params) {
   const { id } = await params;
   if (!isId(id)) return notFound();
   return run(req, async (ctx) => {
+    // 200 = it was already there (keep it, never draft again); 201 = new, so the caller drafts it once.
+    const before = await getProposalForCompany(id);
+    if (before) return NextResponse.json({ proposal: view(before) });
     const row = await ensureProposalForCompany(id, ctx.userId, { name: ctx.userName, email: ctx.userEmail, role: "" });
     return row ? NextResponse.json({ proposal: view(row) }, { status: 201 }) : notFound();
   });
