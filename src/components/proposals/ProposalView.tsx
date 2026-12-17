@@ -212,28 +212,26 @@ export default function ProposalView({ proposal }: { proposal: PublicProposal })
 
       {motion ? (
         <footer className="pp-foot3d">
-          <div className="pp-ghost" aria-hidden="true">{proposal.companyName}</div>
           <div className="pp-wrap">
-            <div className="pp-foot-grid">
-              <div className="pp-foot-brand">
-                {logo && (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={logo} alt={proposal.companyName} referrerPolicy="no-referrer" />
-                )}
-                <p>{content.footer}</p>
-              </div>
-              <nav aria-label="Sections">
-                <h4>On this page</h4>
+            {sender.email ? (
+              <a className="pp-foot-mail" href={`mailto:${sender.email}`}><small>Let&rsquo;s talk</small>{sender.email} <span>↗</span></a>
+            ) : (
+              <p className="pp-foot-mail"><small>Prepared for {proposal.companyName}</small>{proposal.organizationName}</p>
+            )}
+            <div className="pp-foot-bar">
+              {logo && (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={logo} alt={proposal.companyName} referrerPolicy="no-referrer" />
+              )}
+              <nav className="pp-foot-links" aria-label="Sections">
                 {content.sections.filter((section) => section.title.trim()).slice(0, 8).map((section) => <a key={section.id} href={`#${section.id}`}>{plain(section.title).split(",")[0]}</a>)}
               </nav>
-              <div>
-                <h4>Contact</h4>
-                {sender.name && <p>{[sender.name, sender.role].filter(Boolean).join(", ")}</p>}
-                {sender.email && <a href={`mailto:${sender.email}`}>{sender.email}</a>}
-                <a href="#pp-top" className="pp-up no-print">Back to top ↑</a>
-              </div>
+              <a href="#pp-top" className="pp-up no-print" aria-label="Back to top">↑</a>
             </div>
-            <p className="pp-foot-line">Prepared for {proposal.companyName} by {proposal.organizationName}.</p>
+            <p className="pp-foot-line">{content.footer}</p>
+          </div>
+          <div className="pp-ticker" aria-hidden="true">
+            <div>{Array.from({ length: 10 }, (_, at) => <span key={at}>{proposal.companyName} × {proposal.organizationName}</span>)}</div>
           </div>
         </footer>
       ) : (
