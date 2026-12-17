@@ -1,4 +1,5 @@
 import {
+  RiBuilding2Line,
   RiBarChartBoxLine,
   RiBookOpenLine,
   RiBugLine,
@@ -110,6 +111,7 @@ export const NAV_SECTIONS: NavSection[] = [
         children: [link("/crm/pipeline", "Funnel", RiRouteLine)],
       },
       link("/leads", "Leads", RiUserSearchLine),
+      link("/companies", "Companies", RiBuilding2Line, { match: ["/companies"] }),
       link("/crm/meetings", "Meetings", RiCalendarEventLine),
       link("/crm/sequences", "Sequences", RiTimeLine),
     ],

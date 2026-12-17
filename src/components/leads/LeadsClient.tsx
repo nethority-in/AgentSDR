@@ -3,7 +3,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { RiArrowDownLine, RiArrowLeftSLine, RiArrowRightSLine, RiArrowUpLine, RiDownloadLine, RiMore2Line, RiSearchLine, RiTable2, RiUpload2Line, RiUserSearchLine, RiBuilding2Line, RiUserLine } from "@remixicon/react";
 import * as Button from "@/components/alignui/button";
 import * as Dropdown from "@/components/alignui/dropdown";
@@ -23,7 +23,7 @@ import { activeFilterCount, EMPTY_FILTERS, PAGE_SIZE, SORTS, type CompanyRow, ty
 
 type ListState<F> = { query: string; filters: F; sort: string; direction: Direction; page: number };
 type Data<R> = { rows: R[]; total: number } | null;
-type Props = { initialTab: LeadsTab; initialRows: PersonRow[] | CompanyRow[]; initialTotal: number };
+type Props = { initialTab: LeadsTab; initialRows: PersonRow[] | CompanyRow[]; initialTotal: number; /** The sidebar's Companies page: companies only, a row opens the company. */ companiesPage?: boolean };
 
 const DEFAULT_SORT = "updated";
 const DESC_FIRST = new Set(["updated", "people", "created"]);
@@ -60,7 +60,8 @@ function pageItems(current: number, pages: number): Array<number | "gap-start" |
   return items;
 }
 
-export default function LeadsClient({ initialTab, initialRows, initialTotal }: Props) {
+export default function LeadsClient({ initialTab, initialRows, initialTotal, companiesPage = false }: Props) {
+  const router = useRouter();
   const pathname = usePathname();
   const [tab, setTab] = useState<LeadsTab>(initialTab);
   const [peopleState, setPeopleState] = useState(freshPeople);
@@ -128,6 +129,7 @@ export default function LeadsClient({ initialTab, initialRows, initialTotal }: P
 
   // A company row opens the People tab searched to its domain.
   const openCompany = (row: CompanyRow) => {
+    if (companiesPage) { router.push(`/companies/${row.company.id}`); return; }
     setError("");
     setLoading(false);
     setPeopleState({ ...freshPeople(), query: row.company.domain });
@@ -170,14 +172,14 @@ export default function LeadsClient({ initialTab, initialRows, initialTotal }: P
     <main className="h-full w-full overflow-y-auto bg-bg-white-0">
       <PageContainer>
         <PageHeader
-          title="Leads"
-          description="Every person and company you can reach, with their outreach and CRM state."
+          title={companiesPage ? "Companies" : "Leads"}
+          description={companiesPage ? "Every company you reach. Open one to see its people, campaigns and proposal." : "Every person and company you can reach, with their outreach and CRM state."}
           actions={isPeople && <Button.Root variant="primary" mode="filled" size="small" onClick={() => setShowImport(true)}><Button.Icon as={RiUpload2Line} />Import people</Button.Root>}
         />
 
-        <PageTabs className="mt-6" label="Lead type" tabs={tabs} value={tab} onChange={switchTab} />
+        {!companiesPage && <PageTabs className="mt-6" label="Lead type" tabs={tabs} value={tab} onChange={switchTab} />}
 
-        <Frame className="mt-5">
+        <Frame className={companiesPage ? "mt-6" : "mt-5"}>
           <FrameHeader
             title={isPeople ? "People" : "Companies"}
             description={<span aria-live="polite">{data ? `${total.toLocaleString("en-US")} ${total === 1 ? (isPeople ? "person" : "company") : noun}${filtersOn || searching ? " match" : ""}` : `Loading ${noun}…`}</span>}

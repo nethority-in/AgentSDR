@@ -358,6 +358,7 @@ type PersonListInput = {
   crmSubcategoryId?: string;
   crmAiChange?: boolean;
   groupId?: string;
+  companyId?: string;
 };
 
 function listBounds(input: { limit?: number; offset?: number }) {
@@ -396,6 +397,7 @@ export async function listPeoplePage(input: PersonListInput = {}) {
   const conditions = [
     inOrg(people),
     term ? or(ilike(people.email, term), ilike(people.linkedinUrl, term), ilike(people.fullName, term), ilike(people.title, term), ilike(companies.name, term), ilike(companies.domain, term), sql`${people.raw}::text ilike ${term}`, sql`${people.custom}::text ilike ${term}`) : undefined,
+    input.companyId ? eq(people.companyId, input.companyId) : undefined,
     input.groupId ? exists(db.select({ id: peopleGroupMembers.personId }).from(peopleGroupMembers).where(and(eq(peopleGroupMembers.personId, people.id), eq(peopleGroupMembers.groupId, input.groupId)))) : undefined,
     input.hasEmail === true ? sql`${people.email} is not null` : undefined,
     input.hasLinkedin === true ? sql`${people.linkedinUrl} is not null` : undefined,
@@ -534,4 +536,34 @@ export async function getPeopleByIds(tx: LeadExecutor, ids: string[]) {
     .from(people)
     .leftJoin(companies, and(eq(people.companyId, companies.id), inOrg(companies)))
     .where(and(inOrg(people), inArray(people.id, ids)));
+}
+
+export async function getCompany(id: string) {
+  const [company] = await db.select().from(companies).where(and(inOrg(companies), eq(companies.id, id))).limit(1);
+  return company ?? null;
+}
+
+export class CompanyDomainTakenError extends Error {
+  constructor() {
+    super("Another company already uses that domain");
+  }
+}
+
+/** Edits the fields a person may change on a company. The domain is the identity, so it stays unique per organization. */
+export async function updateCompanyDetails(id: string, input: { name?: string | null; domain?: string; linkedinUrl?: string | null }) {
+  const patch: Partial<typeof companies.$inferInsert> = { updatedAt: new Date() };
+  if (input.name !== undefined) patch.name = clean(input.name);
+  if (input.linkedinUrl !== undefined) patch.linkedinUrl = clean(input.linkedinUrl);
+  if (input.domain !== undefined) {
+    const domain = normalizeCompanyDomain(input.domain);
+    if (!domain) throw new Error("Enter a valid domain, for example acme.com");
+    patch.domain = domain;
+  }
+  try {
+    const [row] = await db.update(companies).set(patch).where(and(inOrg(companies), eq(companies.id, id))).returning();
+    return row ?? null;
+  } catch (error) {
+    if ((error as { code?: string; cause?: { code?: string } })?.code === "23505" || (error as { cause?: { code?: string } })?.cause?.code === "23505") throw new CompanyDomainTakenError();
+    throw error;
+  }
 }
