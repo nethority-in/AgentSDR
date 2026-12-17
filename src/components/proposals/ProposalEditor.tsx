@@ -1,0 +1,201 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import { RiAddLine, RiDeleteBinLine, RiEyeLine, RiFileCopyLine } from "@remixicon/react";
+import * as Button from "@/components/alignui/button";
+import * as Textarea from "@/components/alignui/textarea";
+import { Frame, FrameHeader, FramePanel } from "@/components/analytics/kit/Frame";
+import { FormError, TextField } from "@/components/calls/fields";
+import { PageContainer, PageHeader } from "@/components/page/PageHeader";
+import { findPlaceholders, LIMITS, newSectionId, type ProposalContent, type ProposalSender, type ProposalStatus } from "@/lib/proposals/contract";
+import ProposalView from "./ProposalView";
+
+type Initial = { slug: string; status: ProposalStatus; content: ProposalContent; sender: ProposalSender; viewCount: number; lastViewedAt: string | null };
+
+function Area({ label, value, onChange, rows = 3, hint }: { label: string; value: string; onChange: (value: string) => void; rows?: number; hint?: string }) {
+  return (
+    <div>
+      <label className="mb-1.5 block text-label-sm text-text-strong-950">{label}</label>
+      <Textarea.Root rows={rows} value={value} onChange={(event) => onChange(event.target.value)} />
+      {hint && <p className="mt-1 text-paragraph-xs text-text-sub-600">{hint}</p>}
+    </div>
+  );
+}
+
+export default function ProposalEditor({ company, organizationName, initial }: { company: { id: string; name: string; domain: string }; organizationName: string; initial: Initial }) {
+  const [content, setContent] = useState(initial.content);
+  const [sender, setSender] = useState(initial.sender);
+  const [status, setStatus] = useState(initial.status);
+  const [slug, setSlug] = useState(initial.slug);
+  const [dirty, setDirty] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [preview, setPreview] = useState(false);
+
+  const placeholders = useMemo(() => findPlaceholders(content), [content]);
+  const url = typeof window === "undefined" ? `/for/${slug}` : `${window.location.origin}/for/${slug}`;
+
+  const edit = (patch: Partial<ProposalContent>) => { setContent((current) => ({ ...current, ...patch })); setDirty(true); setNotice(""); };
+  const editSender = (patch: Partial<ProposalSender>) => { setSender((current) => ({ ...current, ...patch })); setDirty(true); setNotice(""); };
+
+  /** Blank lines in a section's points are typing room in the editor, not points. */
+  const tidy = (current: ProposalContent): ProposalContent => ({ ...current, sections: current.sections.map((section) => ({ ...section, items: section.items.filter((item) => item.trim()) })) });
+
+  async function send(body: Record<string, unknown>, done: string) {
+    setBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      const response = await fetch(`/api/leads/companies/${company.id}/proposal`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body.content ? { ...body, content: tidy(body.content as ProposalContent) } : body) });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error ?? "Could not save");
+      setStatus(data.proposal.status);
+      setSlug(data.proposal.slug);
+      setNotice(done);
+      return true;
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not save");
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const save = async () => { if (await send({ content, sender }, "Saved")) setDirty(false); };
+  const publish = async () => {
+    if (dirty && !(await send({ content, sender }, "Saved"))) return;
+    setDirty(false);
+    await send({ status: "published" }, "Published: the link now opens");
+  };
+
+  const setSection = (index: number, patch: Partial<ProposalContent["sections"][number]>) =>
+    edit({ sections: content.sections.map((section, at) => (at === index ? { ...section, ...patch } : section)) });
+  const setStat = (index: number, patch: Partial<ProposalContent["stats"][number]>) =>
+    edit({ stats: content.stats.map((stat, at) => (at === index ? { ...stat, ...patch } : stat)) });
+  const move = (index: number, by: number) => {
+    const next = [...content.sections];
+    const target = index + by;
+    if (target < 0 || target >= next.length) return;
+    [next[index], next[target]] = [next[target]!, next[index]!];
+    edit({ sections: next });
+  };
+
+  return (
+    <main className="h-full w-full overflow-y-auto bg-bg-white-0">
+      <PageContainer>
+        <PageHeader
+          back={{ href: `/companies/${company.id}`, label: company.name }}
+          title={`Proposal for ${company.name}`}
+          badge={<span className={status === "published" ? "rounded-md bg-success-lighter px-2 py-0.5 text-label-xs text-success-dark" : "rounded-md bg-bg-weak-50 px-2 py-0.5 text-label-xs text-text-sub-600"}>{status === "published" ? "Published" : "Draft"}</span>}
+          description={placeholders.length ? `${placeholders.length} placeholder${placeholders.length === 1 ? "" : "s"} like ${placeholders[0]} still to fill in. It cannot be published until they are gone.` : "Nothing left to fill in. Check each claim against what you actually saw."}
+          actions={
+            <>
+              <Button.Root variant="neutral" mode="stroke" size="small" onClick={() => setPreview((value) => !value)}><Button.Icon as={RiEyeLine} />{preview ? "Back to editing" : "Preview"}</Button.Root>
+              <Button.Root variant="neutral" mode="stroke" size="small" disabled={busy || !dirty} onClick={() => void save()}>Save</Button.Root>
+              {status === "published"
+                ? <Button.Root variant="neutral" mode="stroke" size="small" disabled={busy} onClick={() => void send({ status: "draft" }, "Unpublished: the link no longer opens")}>Unpublish</Button.Root>
+                : <Button.Root variant="primary" mode="filled" size="small" disabled={busy || placeholders.length > 0} onClick={() => void publish()}>Publish</Button.Root>}
+            </>
+          }
+        />
+        {error && <FormError className="mt-4">{error}</FormError>}
+        {notice && <p role="status" className="mt-4 text-paragraph-sm text-success-dark">{notice}</p>}
+
+        {status === "published" && (
+          <Frame className="mt-5">
+            <FramePanel className="flex flex-wrap items-center justify-between gap-3 p-4">
+              <div className="min-w-0">
+                <p className="text-label-sm text-text-strong-950">Link to send</p>
+                <p className="truncate text-paragraph-sm text-text-sub-600">{url}</p>
+                <p className="mt-1 text-paragraph-xs text-text-sub-600">{initial.viewCount} {initial.viewCount === 1 ? "view" : "views"}{initial.lastViewedAt ? `, last on ${new Date(initial.lastViewedAt).toLocaleString("en-GB")}` : ""}</p>
+              </div>
+              <div className="flex gap-2">
+                <Button.Root variant="neutral" mode="stroke" size="small" onClick={() => void navigator.clipboard?.writeText(url)}><Button.Icon as={RiFileCopyLine} />Copy link</Button.Root>
+                <Button.Root variant="neutral" mode="stroke" size="small" disabled={busy} onClick={() => { if (window.confirm("Make a new link? The old link stops working.")) void send({ newLink: true }, "New link made: the old one no longer opens"); }}>New link</Button.Root>
+              </div>
+            </FramePanel>
+          </Frame>
+        )}
+
+        {preview ? (
+          <div className="mt-6 overflow-hidden rounded-2xl border border-stroke-soft-200">
+            <ProposalView proposal={{ slug, content, sender, companyName: company.name, companyDomain: company.domain, organizationName }} />
+          </div>
+        ) : (
+          <>
+            <Frame className="mt-6">
+              <FrameHeader title="Top of the page" description="What they read first." />
+              <FramePanel className="space-y-3 p-4">
+                <TextField label="Line above the headline" value={content.kicker} onChange={(kicker) => edit({ kicker })} />
+                <TextField label="Headline" value={content.headline} onChange={(headline) => edit({ headline })} />
+                <Area label="Introduction" value={content.intro} onChange={(intro) => edit({ intro })} hint="Say which public sources you read and what you did not see." />
+              </FramePanel>
+            </Frame>
+
+            <Frame className="mt-6">
+              <FrameHeader
+                title="Numbers"
+                description="Each with where you read it. Leave empty if you have none."
+                actions={content.stats.length < LIMITS.stats && <Button.Root variant="neutral" mode="stroke" size="small" onClick={() => edit({ stats: [...content.stats, { value: "", label: "", source: "" }] })}><Button.Icon as={RiAddLine} />Add</Button.Root>}
+              />
+              <FramePanel className="space-y-3 p-4">
+                {content.stats.length === 0 && <p className="text-paragraph-sm text-text-sub-600">No numbers.</p>}
+                {content.stats.map((stat, index) => (
+                  <div key={index} className="grid grid-cols-1 gap-2 sm:grid-cols-[8rem_1fr_1fr_auto] sm:items-end">
+                    <TextField label="Number" value={stat.value} onChange={(value) => setStat(index, { value })} />
+                    <TextField label="What it counts" value={stat.label} onChange={(label) => setStat(index, { label })} />
+                    <TextField label="Where you read it" value={stat.source} onChange={(source) => setStat(index, { source })} />
+                    <Button.Root variant="neutral" mode="ghost" size="small" aria-label="Remove number" onClick={() => edit({ stats: content.stats.filter((_, at) => at !== index) })}><Button.Icon as={RiDeleteBinLine} /></Button.Root>
+                  </div>
+                ))}
+              </FramePanel>
+            </Frame>
+
+            {content.sections.map((section, index) => (
+              <Frame key={section.id} className="mt-6">
+                <FrameHeader
+                  title={`Section ${index + 1}`}
+                  actions={
+                    <>
+                      <Button.Root variant="neutral" mode="ghost" size="small" disabled={index === 0} onClick={() => move(index, -1)}>Up</Button.Root>
+                      <Button.Root variant="neutral" mode="ghost" size="small" disabled={index === content.sections.length - 1} onClick={() => move(index, 1)}>Down</Button.Root>
+                      <Button.Root variant="neutral" mode="ghost" size="small" aria-label="Remove section" onClick={() => edit({ sections: content.sections.filter((_, at) => at !== index) })}><Button.Icon as={RiDeleteBinLine} /></Button.Root>
+                    </>
+                  }
+                />
+                <FramePanel className="space-y-3 p-4">
+                  <TextField label="Title" value={section.title} onChange={(title) => setSection(index, { title })} />
+                  <Area label="Text" value={section.body} onChange={(body) => setSection(index, { body })} />
+                  <Area label="Points, one per line" value={section.items.join("\n")} rows={4} onChange={(value) => setSection(index, { items: value.split("\n").slice(0, LIMITS.items) })} />
+                </FramePanel>
+              </Frame>
+            ))}
+            {content.sections.length < LIMITS.sections && (
+              <Button.Root className="mt-4" variant="neutral" mode="stroke" size="small" onClick={() => edit({ sections: [...content.sections, { id: newSectionId(), title: "", body: "", items: [] }] })}><Button.Icon as={RiAddLine} />Add a section</Button.Root>
+            )}
+
+            <Frame className="mt-6">
+              <FrameHeader title="The ask" description="The last box, with the reply button." />
+              <FramePanel className="space-y-3 p-4">
+                <TextField label="Title" value={content.ctaTitle} onChange={(ctaTitle) => edit({ ctaTitle })} />
+                <Area label="Text" value={content.ctaBody} onChange={(ctaBody) => edit({ ctaBody })} />
+                <TextField label="Button" value={content.ctaLabel} onChange={(ctaLabel) => edit({ ctaLabel })} />
+                <Area label="Footer" value={content.footer} onChange={(footer) => edit({ footer })} rows={2} />
+              </FramePanel>
+            </Frame>
+
+            <Frame className="mt-6 mb-10">
+              <FrameHeader title="Who it comes from" description="Shown at the end; the reply button emails this address." />
+              <FramePanel className="grid grid-cols-1 gap-3 p-4 sm:grid-cols-3">
+                <TextField label="Name" value={sender.name} onChange={(name) => editSender({ name })} />
+                <TextField label="Role" value={sender.role} onChange={(role) => editSender({ role })} />
+                <TextField label="Email" type="email" value={sender.email} onChange={(email) => editSender({ email })} />
+              </FramePanel>
+            </Frame>
+          </>
+        )}
+      </PageContainer>
+    </main>
+  );
+}

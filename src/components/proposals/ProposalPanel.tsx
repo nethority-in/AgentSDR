@@ -1,0 +1,69 @@
+"use client";
+
+import { useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { RiFileTextLine } from "@remixicon/react";
+import * as Button from "@/components/alignui/button";
+import { Frame, FrameHeader, FramePanel } from "@/components/analytics/kit/Frame";
+import { FormError } from "@/components/calls/fields";
+
+export type ProposalSummary = { status: "draft" | "published"; slug: string; viewCount: number; lastViewedAt: string | null; updatedAt: string } | null;
+
+/** The company page's proposal box: start one, open the editor, copy the link. */
+export default function ProposalPanel({ companyId, proposal }: { companyId: string; proposal: ProposalSummary }) {
+  const router = useRouter();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [copied, setCopied] = useState(false);
+
+  async function create() {
+    setBusy(true);
+    setError("");
+    try {
+      const response = await fetch(`/api/leads/companies/${companyId}/proposal`, { method: "POST" });
+      const body = await response.json();
+      if (!response.ok) throw new Error(body.error ?? "Could not start the proposal");
+      router.push(`/companies/${companyId}/proposal`);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not start the proposal");
+      setBusy(false);
+    }
+  }
+
+  const link = proposal ? `${typeof window === "undefined" ? "" : window.location.origin}/for/${proposal.slug}` : "";
+
+  return (
+    <Frame className="mt-6">
+      <FrameHeader
+        title="Proposal"
+        description="A private page for this company: what you saw, what you would do, and one way to reply."
+        actions={
+          proposal
+            ? <Button.Root variant="primary" mode="filled" size="small" asChild><Link href={`/companies/${companyId}/proposal`}><Button.Icon as={RiFileTextLine} />{proposal.status === "published" ? "Edit" : "Continue"}</Link></Button.Root>
+            : <Button.Root variant="primary" mode="filled" size="small" disabled={busy} onClick={() => void create()}><Button.Icon as={RiFileTextLine} />{busy ? "Starting…" : "Create proposal"}</Button.Root>
+        }
+      />
+      <FramePanel className="p-4">
+        {error && <FormError className="mb-3">{error}</FormError>}
+        {!proposal ? (
+          <p className="text-paragraph-sm text-text-sub-600">No proposal yet. Creating one starts from a template with the company name filled in. You fill in what you saw, then publish.</p>
+        ) : (
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="min-w-0">
+              <p className="text-label-sm text-text-strong-950">{proposal.status === "published" ? "Published" : "Draft: not visible to them yet"}</p>
+              <p className="mt-0.5 text-paragraph-xs text-text-sub-600">
+                {proposal.status === "published"
+                  ? `${proposal.viewCount} ${proposal.viewCount === 1 ? "view" : "views"}${proposal.lastViewedAt ? `, last on ${new Date(proposal.lastViewedAt).toLocaleString("en-GB")}` : ""}`
+                  : `Saved ${new Date(proposal.updatedAt).toLocaleString("en-GB")}`}
+              </p>
+            </div>
+            {proposal.status === "published" && (
+              <Button.Root variant="neutral" mode="stroke" size="small" onClick={() => { void navigator.clipboard?.writeText(link); setCopied(true); window.setTimeout(() => setCopied(false), 2000); }}>{copied ? "Link copied" : "Copy link"}</Button.Root>
+            )}
+          </div>
+        )}
+      </FramePanel>
+    </Frame>
+  );
+}

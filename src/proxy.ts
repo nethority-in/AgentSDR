@@ -33,6 +33,10 @@ const PUBLIC = [
   // booking code in the address is its credential (src/lib/booking/).
   "/book/",
   "/api/book/",
+  // A company's proposal page, sent in an outreach message; the unguessable
+  // slug in the address is its credential, and only published ones open
+  // (src/lib/proposals/).
+  "/for/",
   "/api/webhooks/connection-accepted",
   "/api/webhooks/message-received",
   "/api/webhooks/unipile-account",

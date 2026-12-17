@@ -120,6 +120,7 @@ const OWNED_TABLES = [
   "phone_call_campaigns",
   "phone_call_campaign_leads",
   "phone_call_callbacks",
+  "company_proposals",
   "meeting_link_settings",
   // Meetings & calls (src/lib/meetings/schema.ts)
   "member_connections",

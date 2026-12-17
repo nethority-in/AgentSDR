@@ -7282,6 +7282,32 @@ CREATE INDEX IF NOT EXISTS people_group_members_person_idx ON public.people_grou
 CREATE INDEX IF NOT EXISTS people_group_members_org_idx ON public.people_group_members USING btree (organization_id);
 
 --
+-- Name: company_proposals; Type: TABLE; Schema: public; Owner: -  (scripts/add-company-proposals.ts)
+--
+
+CREATE TABLE IF NOT EXISTS public.company_proposals (
+    organization_id uuid NOT NULL REFERENCES public.organizations(id),
+    id uuid DEFAULT gen_random_uuid() PRIMARY KEY,
+    company_id uuid NOT NULL REFERENCES public.companies(id) ON DELETE CASCADE,
+    slug text NOT NULL,
+    status text DEFAULT 'draft' NOT NULL,
+    content jsonb NOT NULL,
+    sender_name text DEFAULT '' NOT NULL,
+    sender_email text DEFAULT '' NOT NULL,
+    sender_role text DEFAULT '' NOT NULL,
+    view_count integer DEFAULT 0 NOT NULL,
+    last_viewed_at timestamp with time zone,
+    published_at timestamp with time zone,
+    created_by uuid,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS company_proposals_slug_uq ON public.company_proposals USING btree (slug);
+CREATE UNIQUE INDEX IF NOT EXISTS company_proposals_org_company_uq ON public.company_proposals USING btree (organization_id, company_id);
+CREATE INDEX IF NOT EXISTS company_proposals_organization_idx ON public.company_proposals USING btree (organization_id);
+
+--
 -- Name: phone_call_campaigns; Type: TABLE; Schema: public; Owner: -  (scripts/add-phone-call-campaigns.ts)
 --
 

@@ -1,5 +1,7 @@
 import { notFound } from "next/navigation";
 import CompanyDetailClient from "@/components/leads/CompanyDetailClient";
+import ProposalPanel from "@/components/proposals/ProposalPanel";
+import { getProposalForCompany } from "@/lib/proposals/proposals.server";
 import { requirePageOrgContext } from "@/lib/auth/context";
 import { runInOrganization } from "@/lib/tenancy/scope";
 import { getCompany, listPeoplePage } from "@/lib/leads/records";
@@ -15,7 +17,8 @@ export default async function CompanyPage({ params }: { params: Promise<{ id: st
     const company = await getCompany(id);
     if (!company) return null;
     const people = await listPeoplePage({ companyId: id, limit: 200, sort: "name", direction: "asc" });
-    return { company, people };
+    const proposal = await getProposalForCompany(id);
+    return { company, people, proposal };
   });
   if (!loaded) notFound();
   return (
@@ -23,6 +26,11 @@ export default async function CompanyPage({ params }: { params: Promise<{ id: st
       company={JSON.parse(JSON.stringify(loaded.company))}
       people={JSON.parse(JSON.stringify(loaded.people.rows))}
       peopleTotal={loaded.people.total}
-    />
+    >
+      <ProposalPanel
+        companyId={id}
+        proposal={loaded.proposal ? JSON.parse(JSON.stringify({ status: loaded.proposal.status, slug: loaded.proposal.slug, viewCount: loaded.proposal.viewCount, lastViewedAt: loaded.proposal.lastViewedAt, updatedAt: loaded.proposal.updatedAt })) : null}
+      />
+    </CompanyDetailClient>
   );
 }
