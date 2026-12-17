@@ -71,3 +71,70 @@ export const PROPOSAL_CSS = `
 @media (max-width:860px){.pp-grid{grid-template-columns:1fr;gap:10px}.pp-cols{grid-template-columns:1fr;gap:28px}.pp-sec{padding:56px 0}.pp-nav{display:none}.pp-hero{padding:44px 0 24px}}
 @media print{.pp-top,.pp-actions,.no-print{display:none!important}.pp{background:#fff}.pp-sec,.pp-aside,.pp-stat{break-inside:avoid}.pp-cta,.pp-aside{-webkit-print-color-adjust:exact;print-color-adjust:exact}@page{margin:14mm}}
 `;
+
+/**
+ * The "motion" look: a dark stage with a 3D hero (a turning cube and rings in the
+ * page's colour), cards that lean towards the pointer and sections that rise into
+ * view. Pure CSS plus the small ProposalMotion script; with reduced motion, or no
+ * script, everything simply shows.
+ */
+export const MOTION_CSS = `
+.pp.m3d{--ink:#f2f3f8;--muted:#9aa0b6;--line:rgba(255,255,255,.1);--bg:#06070c;--glass:rgba(255,255,255,.055);background:radial-gradient(1200px 700px at 78% -8%,var(--accent-soft-dark),transparent 60%),radial-gradient(900px 600px at 0% 40%,var(--accent-soft),transparent 60%),var(--bg);color:var(--ink);min-height:100vh;overflow-x:clip}
+.m3d .pp-top{background:rgba(6,7,12,.62);backdrop-filter:blur(14px) saturate(1.4);border-bottom-color:var(--line)}
+.m3d .pp-brand img{background:#fff;border-radius:8px;padding:3px 6px;height:34px}
+.m3d .pp-btn{background:#fff;border-color:#fff;color:#06070c;transition:transform .25s,box-shadow .25s}
+.m3d .pp-btn.accent{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);box-shadow:0 10px 30px -10px var(--accent)}
+.m3d .pp-btn:hover{transform:translateY(-2px) scale(1.03)}
+.m3d .pp-btn.ghost{background:transparent;color:var(--ink);border-color:rgba(255,255,255,.28)}
+.m3d .pp-btn.ghost:hover{background:rgba(255,255,255,.08)}
+.m3d .pp-hero{position:relative;padding:110px 0 56px;perspective:1200px}
+.m3d .pp-hero>*:not(.pp-scene){position:relative;z-index:1}
+.m3d .pp-h1{font-weight:600;letter-spacing:-.035em;max-width:13em;background:linear-gradient(180deg,#fff 30%,#aab0c8);-webkit-background-clip:text;background-clip:text;color:transparent}
+.m3d .pp-h1 .pp-hl{background:linear-gradient(100deg,var(--accent-on-dark),#fff);-webkit-background-clip:text;background-clip:text;color:transparent;padding:0;margin:0}
+.m3d .pp-intro,.m3d .pp-body{color:#c3c7d8}
+.m3d .pp-kicker{color:var(--accent-on-dark)}
+.m3d .pp-h2{font-weight:600;letter-spacing:-.03em}
+.m3d .pp-h2 .pp-hl{background:none;color:var(--accent-on-dark);padding:0;margin:0}
+.m3d .pp-sec{border-top:1px solid var(--line)}
+.m3d .pp-num{font-style:normal;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:14px;color:var(--accent-on-dark)}
+.m3d .pp-stats{border-top:0;gap:16px}
+.m3d .pp-stat,.m3d .pp-rows li,.m3d .pp-list li,.m3d .pp-chips li{background:var(--glass);border:1px solid var(--line);border-radius:16px;backdrop-filter:blur(6px)}
+.m3d .pp-stat{padding:22px 22px 18px}
+.m3d .pp-stat b{font-weight:600;background:linear-gradient(120deg,#fff,var(--accent-on-dark));-webkit-background-clip:text;background-clip:text;color:transparent}
+.m3d .pp-rows,.m3d .pp-list{border-top:0;display:grid;gap:12px}
+.m3d .pp-rows li,.m3d .pp-list li{padding:20px 22px;border-bottom:1px solid var(--line)}
+.m3d .pp-list li:first-child{border-top:1px solid var(--line)}
+.m3d .pp-rest{color:#b9bed1}
+.m3d .pp-chips li{color:var(--ink);padding:8px 16px}
+.m3d .pp-aside{background:linear-gradient(160deg,var(--accent-soft-dark),rgba(255,255,255,.04));border:1px solid var(--line);border-radius:20px}
+.m3d .pp-cta{background:radial-gradient(900px 500px at 50% 120%,var(--accent-soft-dark),transparent 70%),#04050a;border-top:1px solid var(--line)}
+.m3d .pp-note,.m3d .pp-foot{color:var(--muted)}
+.m3d .pp-photos{perspective:1000px;gap:16px}
+.m3d .pp-photos figure{margin:0}
+.m3d .pp-photos img{border-radius:18px;box-shadow:0 30px 60px -25px rgba(0,0,0,.8),0 0 0 1px var(--line)}
+.m3d .pp-tilt{transform:perspective(900px) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg)) translateZ(0);transition:transform .25s ease-out,box-shadow .25s;will-change:transform}
+.m3d .pp-tilt:hover{box-shadow:0 24px 50px -24px var(--accent)}
+.m3d .pp-scene{position:absolute;right:-110px;top:60px;width:min(40vw,440px);height:520px;z-index:0;pointer-events:none;transform:translateY(calc(var(--sy,0) * -.18px));opacity:.95}
+.m3d .pp-stage{position:absolute;inset:0;transform-style:preserve-3d;transform:rotateY(calc(var(--mx,0) * 16deg)) rotateX(calc(var(--my,0) * -12deg));transition:transform .2s ease-out;perspective:900px}
+.m3d .pp-cube{position:absolute;left:50%;top:50%;width:170px;height:170px;margin:-85px 0 0 -85px;transform-style:preserve-3d;animation:ppSpin 22s linear infinite}
+.m3d .pp-cube i{position:absolute;inset:0;border:1.5px solid var(--accent-on-dark);background:linear-gradient(135deg,var(--accent-soft-dark),transparent 70%);box-shadow:0 0 40px -6px var(--accent) inset,0 0 24px -8px var(--accent)}
+.m3d .pp-cube i:nth-child(1){transform:translateZ(85px)}
+.m3d .pp-cube i:nth-child(2){transform:rotateY(180deg) translateZ(85px)}
+.m3d .pp-cube i:nth-child(3){transform:rotateY(90deg) translateZ(85px)}
+.m3d .pp-cube i:nth-child(4){transform:rotateY(-90deg) translateZ(85px)}
+.m3d .pp-cube i:nth-child(5){transform:rotateX(90deg) translateZ(85px)}
+.m3d .pp-cube i:nth-child(6){transform:rotateX(-90deg) translateZ(85px)}
+.m3d .pp-ring{position:absolute;left:50%;top:50%;border-radius:50%;border:1.5px solid var(--accent-soft-dark);transform-style:preserve-3d}
+.m3d .pp-ring.r1{width:360px;height:360px;margin:-180px 0 0 -180px;animation:ppRing1 16s linear infinite}
+.m3d .pp-ring.r2{width:470px;height:470px;margin:-235px 0 0 -235px;border-color:var(--line);animation:ppRing2 26s linear infinite}
+.m3d .pp-orb{position:absolute;left:12%;top:62%;width:74px;height:74px;border-radius:50%;background:radial-gradient(circle at 32% 28%,#fff,var(--accent) 45%,#000 120%);box-shadow:0 20px 50px -10px var(--accent);animation:ppFloat 7s ease-in-out infinite}
+@keyframes ppSpin{from{transform:rotateX(-24deg) rotateY(0)}to{transform:rotateX(-24deg) rotateY(360deg)}}
+@keyframes ppRing1{from{transform:rotateX(72deg) rotateZ(0)}to{transform:rotateX(72deg) rotateZ(360deg)}}
+@keyframes ppRing2{from{transform:rotateX(62deg) rotateY(14deg) rotateZ(360deg)}to{transform:rotateX(62deg) rotateY(14deg) rotateZ(0)}}
+@keyframes ppFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-26px)}}
+.m3d.js [data-reveal]{opacity:0;transform:perspective(900px) translateY(46px) rotateX(10deg);transition:opacity .8s cubic-bezier(.2,.7,.2,1),transform .8s cubic-bezier(.2,.7,.2,1);transition-delay:var(--d,0ms)}
+.m3d.js [data-reveal].in{opacity:1;transform:none}
+@media (max-width:860px){.m3d .pp-scene{opacity:.35;width:80vw;right:-20vw}.m3d .pp-hero{padding-top:70px}}
+@media (prefers-reduced-motion:reduce){.m3d .pp-cube,.m3d .pp-ring,.m3d .pp-orb{animation:none}.m3d .pp-tilt{transform:none!important}.m3d [data-reveal]{opacity:1!important;transform:none!important}}
+@media print{.m3d [data-reveal]{opacity:1!important;transform:none!important}.pp.m3d{background:#06070c;-webkit-print-color-adjust:exact;print-color-adjust:exact}.pp-scene{display:none}}
+`;

@@ -7,8 +7,7 @@ import * as Textarea from "@/components/alignui/textarea";
 import { Frame, FrameHeader, FramePanel } from "@/components/analytics/kit/Frame";
 import { FormError, TextField } from "@/components/calls/fields";
 import { PageContainer, PageHeader } from "@/components/page/PageHeader";
-import { findPlaceholders, LIMITS, newSectionId, SECTION_LAYOUTS, type ProposalContent, type ProposalSender, type ProposalStatus } from "@/lib/proposals/contract";
-import ProposalView from "./ProposalView";
+import { findPlaceholders, LIMITS, newSectionId, SECTION_LAYOUTS, PAGE_STYLES, type PageStyle, type ProposalContent, type ProposalSender, type ProposalStatus } from "@/lib/proposals/contract";
 
 type Initial = { slug: string; status: ProposalStatus; content: ProposalContent; sender: ProposalSender; viewCount: number; lastViewedAt: string | null };
 
@@ -31,7 +30,6 @@ export default function ProposalEditor({ company, organizationName, initial, sta
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(startNote?.kind === "error" ? `We could not draft this from their website: ${startNote.message}. The template is below to fill in by hand${initial.content.brand?.logoUrl || initial.content.brand?.color ? ", with their logo and colour" : ""}.` : "");
   const [notice, setNotice] = useState(startNote?.kind === "drafted" ? "Drafted from their website, with their logo and colour. Check every claim against their site, then fill each [[placeholder]]." : "");
-  const [preview, setPreview] = useState(false);
 
   const placeholders = useMemo(() => findPlaceholders(content), [content]);
   const url = typeof window === "undefined" ? `/for/${slug}` : `${window.location.origin}/for/${slug}`;
@@ -93,6 +91,14 @@ export default function ProposalEditor({ company, organizationName, initial, sta
     }
   }
 
+  // Opens the saved page full screen in a new tab; unsaved edits are saved first. The tab is opened
+  // at once (a blocked popup otherwise) and pointed at the page when the save is done.
+  const openPreview = async () => {
+    const tab = window.open("about:blank", "_blank");
+    if (dirty && !(await send({ content, sender }, "Saved"))) { tab?.close(); return; }
+    setDirty(false);
+    if (tab) tab.location.href = `/proposal-preview/${company.id}`;
+  };
   const save = async () => { if (await send({ content, sender }, "Saved")) setDirty(false); };
   const publish = async () => {
     if (dirty && !(await send({ content, sender }, "Saved"))) return;
@@ -123,7 +129,7 @@ export default function ProposalEditor({ company, organizationName, initial, sta
           actions={
             <>
               {status === "draft" && <Button.Root variant="neutral" mode="stroke" size="small" disabled={busy} onClick={() => void draftFromWebsite()}><Button.Icon as={RiSparklingLine} />{busy ? "Working…" : "Draft from their website"}</Button.Root>}
-              <Button.Root variant="neutral" mode="stroke" size="small" onClick={() => setPreview((value) => !value)}><Button.Icon as={RiEyeLine} />{preview ? "Back to editing" : "Preview"}</Button.Root>
+              <Button.Root variant="neutral" mode="stroke" size="small" disabled={busy} onClick={() => void openPreview()}><Button.Icon as={RiEyeLine} />Preview</Button.Root>
               <Button.Root variant="neutral" mode="stroke" size="small" disabled={busy || !dirty} onClick={() => void save()}>Save</Button.Root>
               {status === "published"
                 ? <Button.Root variant="neutral" mode="stroke" size="small" disabled={busy} onClick={() => void send({ status: "draft" }, "Unpublished: the link no longer opens")}>Unpublish</Button.Root>
@@ -150,15 +156,17 @@ export default function ProposalEditor({ company, organizationName, initial, sta
           </Frame>
         )}
 
-        {preview ? (
-          <div className="mt-6 overflow-hidden rounded-2xl border border-stroke-soft-200">
-            <ProposalView proposal={{ slug, content, sender, companyName: company.name, companyDomain: company.domain, organizationName }} />
-          </div>
-        ) : (
+        {(
           <>
             <Frame className="mt-6">
               <FrameHeader title="Their look" description="Their logo and main colour, read from their site. Change or clear them if they are wrong." />
               <FramePanel className="grid grid-cols-1 gap-3 p-4 sm:grid-cols-[1fr_12rem] sm:items-end">
+                <label className="flex items-center gap-3 text-label-sm text-text-strong-950 sm:col-span-2">
+                  Page style
+                  <select value={content.style ?? "classic"} onChange={(event) => edit({ style: event.target.value as PageStyle })} className="h-9 rounded-lg border border-stroke-soft-200 bg-bg-white-0 px-2 text-paragraph-sm font-normal">
+                    {PAGE_STYLES.map((style) => <option key={style} value={style}>{style === "motion" ? "3D motion (dark, animated)" : "Classic (light document)"}</option>)}
+                  </select>
+                </label>
                 <div className="flex items-end gap-3">
                   <TextField className="flex-1" label="Logo address (https)" value={content.brand?.logoUrl?.startsWith("data:") ? "" : content.brand?.logoUrl ?? ""} placeholder={content.brand?.logoUrl?.startsWith("data:") ? "Uploaded file (type a link to replace it)" : "https://…/logo.png"} onChange={(logoUrl) => edit({ brand: { logoUrl: logoUrl.trim() || null, color: content.brand?.color ?? null } })} />
                   {content.brand?.logoUrl && (

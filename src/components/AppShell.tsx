@@ -26,6 +26,11 @@ const CHROMELESS_ROUTES = [
   // First-run setup: no session exists yet, so SessionGate would send the
   // visitor to /sign-in, which sends a fresh instance straight back here.
   "/setup",
+  // Pages a company or a lead opens from a link we sent (no account, no sidebar),
+  // and the signed-in full-screen preview of a proposal (it checks the session itself).
+  "/for",
+  "/book",
+  "/proposal-preview",
 ];
 
 /** The sign-in screens: no sidebar, no app chrome. */

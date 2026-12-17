@@ -2,7 +2,8 @@ import type { ReactNode } from "react";
 import { normalizeHex, readableOn, type ProposalSection } from "@/lib/proposals/contract";
 import type { PublicProposal } from "@/lib/proposals/proposals.server";
 import { ProposalActions } from "./ProposalActions";
-import { PROPOSAL_CSS } from "./proposalStyles";
+import { ProposalMotion } from "./ProposalMotion";
+import { MOTION_CSS, PROPOSAL_CSS } from "./proposalStyles";
 
 const DEFAULT_ACCENT = "#2f5bea";
 
@@ -45,7 +46,7 @@ function Points({ section }: { section: ProposalSection }) {
         {section.items.map((item, index) => {
           const { lead, rest } = splitPoint(item);
           return (
-            <li key={index}>
+            <li key={index} className="pp-tilt">
               <span className="pp-mark" aria-hidden="true">{layout === "checks" ? "✓" : "→"}</span>
               <span>{lead && <span className="pp-lead">{lead}</span>}<span className={lead ? "pp-rest" : undefined}>{rest}</span></span>
             </li>
@@ -59,7 +60,7 @@ function Points({ section }: { section: ProposalSection }) {
       {section.items.map((item, index) => {
         const { lead, rest } = splitPoint(item);
         return (
-          <li key={index}>
+          <li key={index} className="pp-tilt">
             <span className="pp-num">{String(index + 1).padStart(2, "0")}</span>
             <span>{lead && <span className="pp-lead">{lead}</span>}<span className={lead ? "pp-rest" : "pp-lead"} style={lead ? undefined : { fontWeight: 400 }}>{rest}</span></span>
           </li>
@@ -88,9 +89,11 @@ export default function ProposalView({ proposal }: { proposal: PublicProposal })
   } as React.CSSProperties;
   const initials = (sender.name || proposal.organizationName).split(/\s+/).map((word) => word[0]).join("").slice(0, 2).toUpperCase();
 
+  const motion = content.style === "motion";
   return (
-    <div className="pp" style={vars}>
-      <style>{PROPOSAL_CSS}</style>
+    <div className={motion ? "pp m3d" : "pp"} style={vars}>
+      <style dangerouslySetInnerHTML={{ __html: motion ? PROPOSAL_CSS + MOTION_CSS : PROPOSAL_CSS }} />
+      {motion && <ProposalMotion />}
 
       <div className="pp-top no-print">
         <div className="pp-wrap">
@@ -112,25 +115,37 @@ export default function ProposalView({ proposal }: { proposal: PublicProposal })
       <main>
         <div className="pp-wrap">
           <section className="pp-hero">
-            <p className="pp-kicker">{content.kicker}</p>
-            <h1 className="pp-h1"><Highlight text={content.headline} /></h1>
-            <p className="pp-intro">{content.intro}</p>
-            <div className="pp-actions no-print">
+            {motion && (
+              <div className="pp-scene" aria-hidden="true">
+                <div className="pp-stage">
+                  <div className="pp-cube"><i /><i /><i /><i /><i /><i /></div>
+                  <div className="pp-ring r1" />
+                  <div className="pp-ring r2" />
+                  <div className="pp-orb" />
+                </div>
+              </div>
+            )}
+            <p className="pp-kicker" data-reveal>{content.kicker}</p>
+            <h1 className="pp-h1" data-reveal style={{ "--d": "80ms" } as React.CSSProperties}><Highlight text={content.headline} /></h1>
+            <p className="pp-intro" data-reveal style={{ "--d": "160ms" } as React.CSSProperties}>{content.intro}</p>
+            <div className="pp-actions no-print" data-reveal style={{ "--d": "240ms" } as React.CSSProperties}>
               {reply && <a href={reply} className="pp-btn accent">{content.ctaLabel}</a>}
               <ProposalActions />
             </div>
             {content.photos && content.photos.length > 0 && (
-              <div className="pp-photos">
+              <div className="pp-photos" data-reveal>
                 {content.photos.map((src) => (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img key={src} src={src} alt="" loading="lazy" referrerPolicy="no-referrer" />
+                  <figure key={src} className="pp-tilt">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={src} alt="" loading="lazy" referrerPolicy="no-referrer" />
+                  </figure>
                 ))}
               </div>
             )}
             {content.stats.length > 0 && (
-              <div className="pp-stats">
+              <div className="pp-stats" data-reveal>
                 {content.stats.map((stat, index) => (
-                  <div key={index} className="pp-stat">
+                  <div key={index} className="pp-stat pp-tilt">
                     <b>{stat.value}</b>
                     <span>{stat.label}</span>
                     {stat.source && <small>{stat.source}</small>}
@@ -144,7 +159,7 @@ export default function ProposalView({ proposal }: { proposal: PublicProposal })
         {content.sections.map((section, index) => (
           <section key={section.id} id={section.id} className="pp-sec">
             <div className="pp-wrap">
-              <div className="pp-grid">
+              <div className="pp-grid" data-reveal>
                 <div className="pp-label"><span className="pp-num">{String(index + 1).padStart(2, "0")}</span>{plain(section.title).split(",")[0]!.slice(0, 34)}</div>
                 <div>
                   <h2 className="pp-h2"><Highlight text={section.title} /></h2>
@@ -152,10 +167,10 @@ export default function ProposalView({ proposal }: { proposal: PublicProposal })
                 </div>
               </div>
               {(section.items.length > 0 || section.aside) && (
-                <div className={section.aside ? "pp-cols" : "pp-cols single"}>
+                <div className={section.aside ? "pp-cols" : "pp-cols single"} data-reveal>
                   <Points section={section} />
                   {section.aside && (
-                    <aside className="pp-aside">
+                    <aside className="pp-aside pp-tilt">
                       {section.aside.title && <h3>{section.aside.title}</h3>}
                       <ul>{section.aside.items.filter((item) => item.trim()).map((item, at) => <li key={at}>{item}</li>)}</ul>
                     </aside>
