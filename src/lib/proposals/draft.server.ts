@@ -71,6 +71,8 @@ export async function draftProposalFromWebsite(
         knowledge: knowledgeText || null,
       }),
       maxOutputTokens: MAX_OUTPUT_TOKENS,
+      // Every attempt is paid for: one retry at most.
+      maxAttempts: 2,
       jsonSchema: proposalDraftJsonSchema(),
       schemaName: "company_proposal_draft",
       schemaDescription: tool.text,

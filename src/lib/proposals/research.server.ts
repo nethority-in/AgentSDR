@@ -5,7 +5,7 @@ import { findBrand, findPolicyLinks, findTrackers, htmlToText, metaDescription, 
 const FETCH_TIMEOUT_MS = 10_000;
 const MAX_BYTES = 1_500_000;
 const MAX_HOPS = 4;
-const PAGE_TEXT_CHARS = 9_000;
+const PAGE_TEXT_CHARS = 5_000;
 
 /**
  * GET a public page: refuses private and internal addresses at every hop of a
