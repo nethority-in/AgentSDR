@@ -4,7 +4,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { RiArrowDownLine, RiArrowLeftSLine, RiArrowRightSLine, RiArrowUpLine, RiDownloadLine, RiMore2Line, RiSearchLine, RiTable2, RiUpload2Line, RiUserSearchLine, RiBuilding2Line, RiUserLine } from "@remixicon/react";
+import { RiArrowDownLine, RiArrowLeftSLine, RiArrowRightSLine, RiArrowUpLine, RiDownloadLine, RiMore2Line, RiSearchLine, RiTable2, RiUpload2Line, RiUserSearchLine, RiBuilding2Line } from "@remixicon/react";
 import * as Button from "@/components/alignui/button";
 import * as Dropdown from "@/components/alignui/dropdown";
 import * as Input from "@/components/alignui/input";
@@ -13,7 +13,6 @@ import { Frame, FrameHeader, FramePanel } from "@/components/analytics/kit/Frame
 import { ErrorState } from "@/components/crm/CrmLayout";
 import { EmptyState } from "@/components/page/EmptyState";
 import { PageContainer, PageHeader } from "@/components/page/PageHeader";
-import { PageTabs } from "@/components/page/PageTabs";
 import { cn } from "@/utils/cn";
 import { CompaniesTable } from "./CompaniesTable";
 import { LeadsFilterPopover, type PeopleGroupOption, type Subcategory } from "./LeadsFilterPopover";
@@ -115,18 +114,6 @@ export default function LeadsClient({ initialTab, initialRows, initialTotal, com
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [url, reloadToken]);
 
-  const switchTab = (next: string) => {
-    if (next !== "people" && next !== "companies") return;
-    if (next === tab) return;
-    setError("");
-    setLoading(false);
-    if (next === "people") { setPeopleState(freshPeople()); setPeopleData(null); } else { setCompaniesState(freshCompanies()); setCompaniesData(null); }
-    setTab(next);
-    // Native history, which Next keeps in sync with useSearchParams: the tab
-    // lives in the URL without re-running the server page for rows we fetch here.
-    window.history.replaceState(null, "", `${pathname}?tab=${next}`);
-  };
-
   // A company row opens the People tab searched to its domain.
   const openCompany = (row: CompanyRow) => {
     if (companiesPage) { router.push(`/companies/${row.company.id}`); return; }
@@ -163,11 +150,6 @@ export default function LeadsClient({ initialTab, initialRows, initialTotal, com
     ? <PeopleTable rows={error ? [] : peopleData?.rows ?? null} sort={state.sort} direction={state.direction} onSort={onSort} loading={loading} />
     : <CompaniesTable rows={error ? [] : companiesData?.rows ?? null} sort={state.sort} direction={state.direction} onSort={onSort} loading={loading} onOpen={openCompany} />;
 
-  const tabs = [
-    { value: "people" as const, label: "People", icon: RiUserLine },
-    { value: "companies" as const, label: "Companies", icon: RiBuilding2Line },
-  ];
-
   return (
     <main className="h-full w-full overflow-y-auto bg-bg-white-0">
       <PageContainer>
@@ -177,7 +159,6 @@ export default function LeadsClient({ initialTab, initialRows, initialTotal, com
           actions={isPeople && <Button.Root variant="primary" mode="filled" size="small" onClick={() => setShowImport(true)}><Button.Icon as={RiUpload2Line} />Import people</Button.Root>}
         />
 
-        {!companiesPage && <PageTabs className="mt-6" label="Lead type" tabs={tabs} value={tab} onChange={switchTab} />}
 
         <Frame className={companiesPage ? "mt-6" : "mt-5"}>
           <FrameHeader
