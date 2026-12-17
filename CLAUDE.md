@@ -129,6 +129,11 @@ organization's "always include" Knowledge for OUR side, and writes only a draft
 through the `proposals/draft-*` prompts: facts about them only from the pages, a
 `[[placeholder]]` for anything it was not shown, nothing about their ad accounts.
 A person checks it before it is published; a published page is never overwritten.
+"Create proposal" runs that draft straight away (it falls back to the bare template, and
+says why, when the site or the AI cannot be reached). The same research reads their logo
+(structured data, a header image called a logo, then the touch icon) and `theme-color`
+into `content.brand`; the public page shows the logo beside ours and uses the colour for
+its buttons and accents (https logos only, hex colours only, both editable).
 
 ## Outreach merge fields
 

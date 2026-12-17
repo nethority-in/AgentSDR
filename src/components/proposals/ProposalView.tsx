@@ -1,4 +1,5 @@
 import type { PublicProposal } from "@/lib/proposals/proposals.server";
+import { normalizeHex, readableOn } from "@/lib/proposals/contract";
 import { ProposalActions } from "./ProposalActions";
 
 const mailto = (proposal: PublicProposal) =>
@@ -8,18 +9,31 @@ const mailto = (proposal: PublicProposal) =>
 export default function ProposalView({ proposal }: { proposal: PublicProposal }) {
   const { content, sender } = proposal;
   const reply = sender.email ? mailto(proposal) : null;
+  // Their own colour and logo, when the site gave them; otherwise the app's.
+  const accent = normalizeHex(content.brand?.color);
+  const logo = content.brand?.logoUrl ?? null;
+  const button = accent ? { backgroundColor: accent, color: readableOn(accent) } : undefined;
   return (
     <div className="min-h-screen bg-bg-weak-50 print:bg-white">
       <style>{`@media print { .no-print { display: none !important; } @page { margin: 16mm; } }`}</style>
       <div className="mx-auto max-w-3xl px-5 py-10 sm:py-14">
         <header className="no-print mb-10 flex flex-wrap items-center justify-between gap-3">
-          <span className="text-label-sm text-text-sub-600">{proposal.organizationName}</span>
-          {reply && <a href={reply} className="rounded-lg bg-primary-base px-3.5 py-2 text-label-sm text-static-white hover:opacity-90">{content.ctaLabel}</a>}
+          <span className="flex items-center gap-3 text-label-sm text-text-sub-600">
+            {logo && (
+              // The company's own logo, from its own site: not optimised or proxied, and never sent a referrer.
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={logo} alt={proposal.companyName} referrerPolicy="no-referrer" className="h-9 max-w-40 object-contain" />
+            )}
+            {logo && <span aria-hidden="true">×</span>}
+            {proposal.organizationName}
+          </span>
+          {reply && <a href={reply} style={button} className="rounded-lg bg-primary-base px-3.5 py-2 text-label-sm text-static-white hover:opacity-90">{content.ctaLabel}</a>}
         </header>
 
         <section>
           <p className="text-label-sm text-text-sub-600">{content.kicker}</p>
           <h1 className="mt-3 text-title-h3 text-text-strong-950">{content.headline}</h1>
+          {accent && <div aria-hidden="true" className="mt-4 h-1 w-16 rounded-full" style={{ backgroundColor: accent }} />}
           <p className="mt-4 whitespace-pre-line text-paragraph-md text-text-sub-600">{content.intro}</p>
           <div className="no-print mt-5">
             <ProposalActions />
@@ -47,7 +61,7 @@ export default function ProposalView({ proposal }: { proposal: PublicProposal })
               <ul className="mt-3 space-y-2">
                 {section.items.map((item, itemIndex) => (
                   <li key={itemIndex} className="flex gap-2.5 text-paragraph-md text-text-strong-950">
-                    <span aria-hidden="true" className="mt-2.5 size-1.5 shrink-0 rounded-full bg-primary-base" />
+                    <span aria-hidden="true" style={accent ? { backgroundColor: accent } : undefined} className="mt-2.5 size-1.5 shrink-0 rounded-full bg-primary-base" />
                     <span className="whitespace-pre-line">{item}</span>
                   </li>
                 ))}
@@ -59,7 +73,7 @@ export default function ProposalView({ proposal }: { proposal: PublicProposal })
         <section className="mt-12 rounded-2xl border border-stroke-soft-200 bg-bg-white-0 p-6 break-inside-avoid">
           <h2 className="text-title-h5 text-text-strong-950">{content.ctaTitle}</h2>
           <p className="mt-2 whitespace-pre-line text-paragraph-md text-text-sub-600">{content.ctaBody}</p>
-          {reply && <a href={reply} className="no-print mt-4 inline-block rounded-lg bg-primary-base px-4 py-2.5 text-label-sm text-static-white hover:opacity-90">{content.ctaLabel}</a>}
+          {reply && <a href={reply} style={button} className="no-print mt-4 inline-block rounded-lg bg-primary-base px-4 py-2.5 text-label-sm text-static-white hover:opacity-90">{content.ctaLabel}</a>}
           {(sender.name || sender.role || sender.email) && (
             <p className="mt-5 text-paragraph-sm text-text-sub-600">
               {[sender.name, sender.role].filter(Boolean).join(", ")}

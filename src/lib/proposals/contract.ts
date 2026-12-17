@@ -10,6 +10,9 @@ export type ProposalStatus = (typeof PROPOSAL_STATUSES)[number];
 export type ProposalStat = { value: string; label: string; source: string };
 export type ProposalSection = { id: string; title: string; body: string; items: string[] };
 
+/** How the company's own page looks: its logo and main colour, read from its site. Both optional. */
+export type ProposalBrand = { logoUrl: string | null; color: string | null };
+
 export type ProposalContent = {
   kicker: string;
   headline: string;
@@ -20,6 +23,7 @@ export type ProposalContent = {
   ctaBody: string;
   ctaLabel: string;
   footer: string;
+  brand?: ProposalBrand;
 };
 
 export type ProposalSender = { name: string; email: string; role: string };
@@ -34,6 +38,34 @@ export const LIMITS = {
 
 /** What the rep must replace before the page can go live: `[[like this]]`. */
 const PLACEHOLDER = /\[\[[^\]]*\]\]/g;
+
+const HEX = /^#[0-9a-f]{6}$/i;
+
+/** `#rgb` or `#rrggbb` to `#rrggbb` (lower case); null when it is not a colour. */
+export function normalizeHex(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const text = value.trim().toLowerCase();
+  if (/^#[0-9a-f]{3}$/.test(text)) return `#${text[1]}${text[1]}${text[2]}${text[2]}${text[3]}${text[3]}`;
+  return HEX.test(text) ? text : null;
+}
+
+/** Black or white, whichever reads better on this colour (for a button's text). */
+export function readableOn(hex: string): "#000000" | "#ffffff" {
+  const color = normalizeHex(hex) ?? "#000000";
+  const [r, g, b] = [1, 3, 5].map((at) => parseInt(color.slice(at, at + 2), 16) / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+  return 0.2126 * r! + 0.7152 * g! + 0.0722 * b! > 0.4 ? "#000000" : "#ffffff";
+}
+
+/** An https address for a logo, or null. Nothing else is ever loaded into the page. */
+export function safeLogoUrl(value: unknown): string | null {
+  if (typeof value !== "string" || value.length > 500) return null;
+  try {
+    const url = new URL(value.trim());
+    return url.protocol === "https:" ? url.toString() : null;
+  } catch {
+    return null;
+  }
+}
 
 export function newSectionId(): string {
   return `s${Math.random().toString(36).slice(2, 10)}`;
@@ -149,7 +181,9 @@ export function parseProposalContent(raw: unknown): ParsedContent {
     seen.add(id);
     sections.push({ id, title, body, items });
   }
-  return { ok: true, content: { kicker: kicker!, headline: headline!, intro: intro!, stats, sections, ctaTitle: ctaTitle!, ctaBody: ctaBody!, ctaLabel: ctaLabel!, footer: footer! } };
+  const brandInput = input.brand && typeof input.brand === "object" ? (input.brand as Record<string, unknown>) : null;
+  const brand: ProposalBrand | undefined = brandInput ? { logoUrl: safeLogoUrl(brandInput.logoUrl), color: normalizeHex(brandInput.color) } : undefined;
+  return { ok: true, content: { ...(brand ? { brand } : {}), kicker: kicker!, headline: headline!, intro: intro!, stats, sections, ctaTitle: ctaTitle!, ctaBody: ctaBody!, ctaLabel: ctaLabel!, footer: footer! } };
 }
 
 /** Why a proposal cannot go live yet, or null when it can. */

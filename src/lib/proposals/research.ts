@@ -5,6 +5,8 @@
  * something real to cite.
  */
 
+import { normalizeHex, safeLogoUrl, type ProposalBrand } from "./contract";
+
 export type Trackers = { metaPixelIds: string[]; ga4Ids: string[]; googleAdsIds: string[]; tagManagerIds: string[]; shopify: boolean };
 
 export type ProductStats = { count: number; priceMin: number; priceMedian: number; priceMax: number; sampleTitles: string[] };
@@ -96,10 +98,46 @@ export function productStats(raw: unknown): ProductStats | null {
   return { count: products.length, priceMin: prices[0]!, priceMedian: prices[Math.floor(prices.length / 2)]!, priceMax: prices[prices.length - 1]!, sampleTitles: titles };
 }
 
+const attr = (tag: string, name: string) => tag.match(new RegExp(`${name}=["']([^"']*)["']`, "i"))?.[1] ?? null;
+
+/**
+ * The company's logo and main colour as its own page declares them: the
+ * logo from its structured data, then a header image called a logo, then the
+ * touch icon; the colour from `theme-color`. Anything else is not guessed.
+ */
+export function findBrand(html: string, base: URL): ProposalBrand {
+  const resolve = (value: string | null) => {
+    if (!value) return null;
+    try {
+      return safeLogoUrl(new URL(decode(value), base).toString());
+    } catch {
+      return null;
+    }
+  };
+  const candidates: Array<string | null> = [];
+  for (const block of html.matchAll(/<script[^>]+application\/ld\+json[^>]*>([\s\S]*?)<\/script>/gi)) {
+    const logo = block[1]!.match(/"logo"\s*:\s*(?:"([^"]+)"|\{[^}]*?"url"\s*:\s*"([^"]+)")/);
+    if (logo) candidates.push((logo[1] ?? logo[2] ?? "").replace(/\\\//g, "/"));
+  }
+  for (const tag of html.match(/<img\b[^>]*>/gi) ?? []) {
+    if (/logo/i.test(`${attr(tag, "class") ?? ""} ${attr(tag, "alt") ?? ""} ${attr(tag, "src") ?? ""}`)) {
+      candidates.push(attr(tag, "src") ?? attr(tag, "data-src"));
+      break;
+    }
+  }
+  for (const tag of html.match(/<link\b[^>]*>/gi) ?? []) {
+    if (/apple-touch-icon/i.test(attr(tag, "rel") ?? "")) candidates.push(attr(tag, "href"));
+  }
+  const logoUrl = candidates.map(resolve).find(Boolean) ?? null;
+  const themeTag = (html.match(/<meta\b[^>]*>/gi) ?? []).find((tag) => /^(theme-color|msapplication-tilecolor)$/i.test(attr(tag, "name") ?? ""));
+  return { logoUrl, color: themeTag ? normalizeHex(attr(themeTag, "content")) : null };
+}
+
 export type SiteFacts = {
   domain: string;
   readOn: string;
   pages: Array<{ url: string; title: string | null; description: string | null; text: string }>;
+  brand: ProposalBrand;
   trackers: Trackers | null;
   products: ProductStats | null;
   /** What could not be read, so the draft says "we did not see" and never guesses. */

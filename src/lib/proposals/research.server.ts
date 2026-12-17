@@ -1,6 +1,6 @@
 import "server-only";
 import { assertPublicUrl } from "@/lib/grid/runners/http";
-import { findPolicyLinks, findTrackers, htmlToText, metaDescription, pageTitle, productStats, type SiteFacts } from "./research";
+import { findBrand, findPolicyLinks, findTrackers, htmlToText, metaDescription, pageTitle, productStats, type SiteFacts } from "./research";
 
 const FETCH_TIMEOUT_MS = 10_000;
 const MAX_BYTES = 1_500_000;
@@ -65,13 +65,14 @@ export async function researchSite(domain: string): Promise<SiteFacts> {
   const unreadable: string[] = [];
   const origin = `https://${domain}`;
   const home = await fetchPublicText(`${origin}/`);
-  const facts: SiteFacts = { domain, readOn: new Date().toISOString().slice(0, 10), pages: [], trackers: null, products: null, unreadable };
+  const facts: SiteFacts = { domain, readOn: new Date().toISOString().slice(0, 10), pages: [], brand: { logoUrl: null, color: null }, trackers: null, products: null, unreadable };
   if (!home) {
     unreadable.push(`The home page of ${domain} could not be opened`);
     return facts;
   }
   const base = new URL(home.url);
   facts.trackers = findTrackers(home.body);
+  facts.brand = findBrand(home.body, base);
   facts.pages.push({ url: home.url, title: pageTitle(home.body), description: metaDescription(home.body), text: htmlToText(home.body, PAGE_TEXT_CHARS) });
 
   const links = findPolicyLinks(home.body, base, 3);

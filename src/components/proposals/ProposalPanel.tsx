@@ -16,6 +16,7 @@ export default function ProposalPanel({ companyId, proposal }: { companyId: stri
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [copied, setCopied] = useState(false);
+  const [reading, setReading] = useState(false);
 
   async function create() {
     setBusy(true);
@@ -24,7 +25,18 @@ export default function ProposalPanel({ companyId, proposal }: { companyId: stri
       const response = await fetch(`/api/leads/companies/${companyId}/proposal`, { method: "POST" });
       const body = await response.json();
       if (!response.ok) throw new Error(body.error ?? "Could not start the proposal");
-      router.push(`/companies/${companyId}/proposal`);
+      // Read their website straight away: the first draft, their logo and their colour.
+      // If that fails the template is still there to fill in by hand; the editor says why.
+      setReading(true);
+      let note = "drafted";
+      try {
+        const drafted = await fetch(`/api/leads/companies/${companyId}/proposal/draft`, { method: "POST" });
+        const data = await drafted.json().catch(() => ({}));
+        if (!drafted.ok) note = `error:${data.error ?? "Could not read their website"}`;
+      } catch {
+        note = "error:Could not read their website";
+      }
+      router.push(`/companies/${companyId}/proposal?note=${encodeURIComponent(note)}`);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not start the proposal");
       setBusy(false);
@@ -41,13 +53,13 @@ export default function ProposalPanel({ companyId, proposal }: { companyId: stri
         actions={
           proposal
             ? <Button.Root variant="primary" mode="filled" size="small" asChild><Link href={`/companies/${companyId}/proposal`}><Button.Icon as={RiFileTextLine} />{proposal.status === "published" ? "Edit" : "Continue"}</Link></Button.Root>
-            : <Button.Root variant="primary" mode="filled" size="small" disabled={busy} onClick={() => void create()}><Button.Icon as={RiFileTextLine} />{busy ? "Starting…" : "Create proposal"}</Button.Root>
+            : <Button.Root variant="primary" mode="filled" size="small" disabled={busy} onClick={() => void create()}><Button.Icon as={RiFileTextLine} />{reading ? "Reading their website…" : busy ? "Starting…" : "Create proposal"}</Button.Root>
         }
       />
       <FramePanel className="p-4">
         {error && <FormError className="mb-3">{error}</FormError>}
         {!proposal ? (
-          <p className="text-paragraph-sm text-text-sub-600">No proposal yet. Creating one starts from a template with the company name filled in. You fill in what you saw, then publish.</p>
+          <p className="text-paragraph-sm text-text-sub-600">No proposal yet. Creating one reads their website and drafts it, with their logo and colour. You check it, fill in what is missing, then publish.</p>
         ) : (
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="min-w-0">

@@ -42,3 +42,34 @@ describe("proposal research", () => {
     expect(productStats({ products: [] })).toBeNull();
   });
 });
+
+import { findBrand } from "./research";
+import { normalizeHex, parseProposalContent, readableOn, safeLogoUrl, defaultProposalContent } from "./contract";
+
+describe("brand", () => {
+  const base = new URL("https://acme.com/");
+  it("prefers the structured-data logo and reads theme-color", () => {
+    const page = `<head><meta name="theme-color" content="#E91E63"><link rel="apple-touch-icon" href="/touch.png"><script type="application/ld+json">{"@type":"Organization","logo":"https:\\/\\/acme.com\\/media\\/logo.svg"}</script></head><body><img class="site-logo" src="/other.png"></body>`;
+    expect(findBrand(page, base)).toEqual({ logoUrl: "https://acme.com/media/logo.svg", color: "#e91e63" });
+  });
+  it("falls back to a header image called a logo, then the touch icon", () => {
+    expect(findBrand(`<img alt="Acme logo" src="/img/a.png">`, base).logoUrl).toBe("https://acme.com/img/a.png");
+    expect(findBrand(`<link rel="apple-touch-icon" href="/t.png">`, base).logoUrl).toBe("https://acme.com/t.png");
+    expect(findBrand(`<p>nothing</p>`, base)).toEqual({ logoUrl: null, color: null });
+  });
+  it("never accepts a non-https logo or a bad colour", () => {
+    expect(safeLogoUrl("http://acme.com/a.png")).toBeNull();
+    expect(safeLogoUrl("javascript:alert(1)")).toBeNull();
+    expect(normalizeHex("#abc")).toBe("#aabbcc");
+    expect(normalizeHex("red")).toBeNull();
+    expect(readableOn("#ffffff")).toBe("#000000");
+    expect(readableOn("#111111")).toBe("#ffffff");
+  });
+  it("keeps a valid brand through the editor's parse and drops a bad one", () => {
+    const base2 = defaultProposalContent("Acme", { name: "A", email: "a@b.co", role: "" });
+    const ok = parseProposalContent({ ...base2, brand: { logoUrl: "https://acme.com/l.png", color: "#abc" } });
+    expect(ok.ok && ok.content.brand).toEqual({ logoUrl: "https://acme.com/l.png", color: "#aabbcc" });
+    const bad = parseProposalContent({ ...base2, brand: { logoUrl: "http://x/l.png", color: "nope" } });
+    expect(bad.ok && bad.content.brand).toEqual({ logoUrl: null, color: null });
+  });
+});

@@ -22,15 +22,15 @@ function Area({ label, value, onChange, rows = 3, hint }: { label: string; value
   );
 }
 
-export default function ProposalEditor({ company, organizationName, initial }: { company: { id: string; name: string; domain: string }; organizationName: string; initial: Initial }) {
+export default function ProposalEditor({ company, organizationName, initial, startNote = null }: { company: { id: string; name: string; domain: string }; organizationName: string; initial: Initial; startNote?: { kind: "drafted" } | { kind: "error"; message: string } | null }) {
   const [content, setContent] = useState(initial.content);
   const [sender, setSender] = useState(initial.sender);
   const [status, setStatus] = useState(initial.status);
   const [slug, setSlug] = useState(initial.slug);
   const [dirty, setDirty] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");
+  const [error, setError] = useState(startNote?.kind === "error" ? `We could not draft this from their website: ${startNote.message}. The template is below to fill in by hand${initial.content.brand?.logoUrl || initial.content.brand?.color ? ", with their logo and colour" : ""}.` : "");
+  const [notice, setNotice] = useState(startNote?.kind === "drafted" ? "Drafted from their website, with their logo and colour. Check every claim against their site, then fill each [[placeholder]]." : "");
   const [preview, setPreview] = useState(false);
 
   const placeholders = useMemo(() => findPlaceholders(content), [content]);
@@ -146,6 +146,23 @@ export default function ProposalEditor({ company, organizationName, initial }: {
           </div>
         ) : (
           <>
+            <Frame className="mt-6">
+              <FrameHeader title="Their look" description="Their logo and main colour, read from their site. Change or clear them if they are wrong." />
+              <FramePanel className="grid grid-cols-1 gap-3 p-4 sm:grid-cols-[1fr_12rem] sm:items-end">
+                <div className="flex items-end gap-3">
+                  <TextField className="flex-1" label="Logo address (https)" value={content.brand?.logoUrl ?? ""} placeholder="https://…/logo.png" onChange={(logoUrl) => edit({ brand: { logoUrl: logoUrl.trim() || null, color: content.brand?.color ?? null } })} />
+                  {content.brand?.logoUrl && (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={content.brand.logoUrl} alt="" referrerPolicy="no-referrer" className="h-10 max-w-28 shrink-0 object-contain" />
+                  )}
+                </div>
+                <div className="flex items-end gap-2">
+                  <TextField className="flex-1" label="Colour" value={content.brand?.color ?? ""} placeholder="#e91e63" onChange={(color) => edit({ brand: { logoUrl: content.brand?.logoUrl ?? null, color: color.trim() || null } })} />
+                  <input type="color" aria-label="Pick a colour" value={/^#[0-9a-f]{6}$/i.test(content.brand?.color ?? "") ? content.brand!.color! : "#335cff"} onChange={(event) => edit({ brand: { logoUrl: content.brand?.logoUrl ?? null, color: event.target.value } })} className="h-9 w-10 cursor-pointer rounded border border-stroke-soft-200 bg-transparent p-0.5" />
+                </div>
+              </FramePanel>
+            </Frame>
+
             <Frame className="mt-6">
               <FrameHeader title="Top of the page" description="What they read first." />
               <FramePanel className="space-y-3 p-4">
