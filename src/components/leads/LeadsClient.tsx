@@ -14,6 +14,7 @@ import { ErrorState } from "@/components/crm/CrmLayout";
 import { EmptyState } from "@/components/page/EmptyState";
 import { PageContainer, PageHeader } from "@/components/page/PageHeader";
 import { cn } from "@/utils/cn";
+import { AddCompanyModal } from "./AddCompanyModal";
 import { CompaniesTable } from "./CompaniesTable";
 import { LeadsFilterPopover, type PeopleGroupOption, type Subcategory } from "./LeadsFilterPopover";
 import { PeopleImportModal } from "./PeopleImportModal";
@@ -71,6 +72,7 @@ export default function LeadsClient({ initialTab, initialRows, initialTotal, com
   const [error, setError] = useState("");
   const [reloadToken, setReloadToken] = useState(0);
   const [showImport, setShowImport] = useState(false);
+  const [showAddCompany, setShowAddCompany] = useState(false);
   const [subcategories, setSubcategories] = useState<Subcategory[]>([]);
   const [groups, setGroups] = useState<PeopleGroupOption[]>([]);
   const skipUrl = useRef<string | null>(requestUrl(initialTab, initialTab === "people" ? freshPeople() : freshCompanies()));
@@ -156,7 +158,7 @@ export default function LeadsClient({ initialTab, initialRows, initialTotal, com
         <PageHeader
           title={companiesPage ? "Companies" : "Leads"}
           description={companiesPage ? "Every company you reach. Open one to see its people, campaigns and proposal." : "Every person and company you can reach, with their outreach and CRM state."}
-          actions={isPeople && <Button.Root variant="primary" mode="filled" size="small" onClick={() => setShowImport(true)}><Button.Icon as={RiUpload2Line} />Import people</Button.Root>}
+          actions={isPeople ? <Button.Root variant="primary" mode="filled" size="small" onClick={() => setShowImport(true)}><Button.Icon as={RiUpload2Line} />Import people</Button.Root> : companiesPage ? <Button.Root variant="primary" mode="filled" size="small" onClick={() => setShowAddCompany(true)}><Button.Icon as={RiBuilding2Line} />Add company</Button.Root> : undefined}
         />
 
 
@@ -237,6 +239,7 @@ export default function LeadsClient({ initialTab, initialRows, initialTotal, com
             </nav>
           )}
         </Frame>
+        {showAddCompany && <AddCompanyModal onClose={() => setShowAddCompany(false)} />}
         {showImport && <PeopleImportModal onClose={() => setShowImport(false)} onImported={() => { setPeopleState(freshPeople()); refetch(); }} />}
       </PageContainer>
     </main>
