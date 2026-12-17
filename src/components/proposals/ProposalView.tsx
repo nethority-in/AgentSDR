@@ -34,11 +34,15 @@ const onDark = (hex: string) => {
   return `#${mix(1)}${mix(3)}${mix(5)}`;
 };
 
+/** Cards slide in from alternating sides, one after another. */
+const side = (index: number) => (index % 2 === 0 ? "left" : "right");
+const delay = (index: number, step: number) => ({ "--d": `${Math.min(index, 6) * step}ms` }) as React.CSSProperties;
+
 function Points({ section }: { section: ProposalSection }) {
   const layout = section.layout ?? "rows";
   if (!section.items.length) return null;
   if (layout === "chips") {
-    return <ul className="pp-chips">{section.items.map((item, index) => <li key={index}>{item}</li>)}</ul>;
+    return <ul className="pp-chips">{section.items.map((item, index) => <li key={index} data-reveal data-from="zoom" style={delay(index, 40)}>{item}</li>)}</ul>;
   }
   if (layout === "checks" || layout === "arrows") {
     return (
@@ -46,7 +50,7 @@ function Points({ section }: { section: ProposalSection }) {
         {section.items.map((item, index) => {
           const { lead, rest } = splitPoint(item);
           return (
-            <li key={index} className="pp-tilt">
+            <li key={index} className="pp-tilt" data-reveal data-from={side(index)} style={delay(index, 70)}>
               <span className="pp-mark" aria-hidden="true">{layout === "checks" ? "✓" : "→"}</span>
               <span>{lead && <span className="pp-lead">{lead}</span>}<span className={lead ? "pp-rest" : undefined}>{rest}</span></span>
             </li>
@@ -60,7 +64,7 @@ function Points({ section }: { section: ProposalSection }) {
       {section.items.map((item, index) => {
         const { lead, rest } = splitPoint(item);
         return (
-          <li key={index} className="pp-tilt">
+          <li key={index} className="pp-tilt" data-reveal data-from={side(index)} style={delay(index, 70)}>
             <span className="pp-num">{String(index + 1).padStart(2, "0")}</span>
             <span>{lead && <span className="pp-lead">{lead}</span>}<span className={lead ? "pp-rest" : "pp-lead"} style={lead ? undefined : { fontWeight: 400 }}>{rest}</span></span>
           </li>
@@ -91,11 +95,12 @@ export default function ProposalView({ proposal }: { proposal: PublicProposal })
 
   const motion = content.style === "motion";
   return (
-    <div className={motion ? "pp m3d" : "pp"} style={vars}>
+    <div id="pp-top" className={motion ? "pp m3d" : "pp"} style={vars}>
       <style dangerouslySetInnerHTML={{ __html: motion ? PROPOSAL_CSS + MOTION_CSS : PROPOSAL_CSS }} />
       {motion && <ProposalMotion />}
 
       <div className="pp-top no-print">
+        {motion && <div className="pp-progress" aria-hidden="true" />}
         <div className="pp-wrap">
           <div className="pp-brand">
             {logo && (
@@ -133,9 +138,9 @@ export default function ProposalView({ proposal }: { proposal: PublicProposal })
               <ProposalActions />
             </div>
             {content.photos && content.photos.length > 0 && (
-              <div className="pp-photos" data-reveal>
-                {content.photos.map((src) => (
-                  <figure key={src} className="pp-tilt">
+              <div className="pp-photos">
+                {content.photos.map((src, at) => (
+                  <figure key={src} className="pp-tilt" data-reveal data-from={at % 2 === 0 ? "left" : "right"} style={delay(at, 90)}>
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img src={src} alt="" loading="lazy" referrerPolicy="no-referrer" />
                   </figure>
@@ -143,9 +148,9 @@ export default function ProposalView({ proposal }: { proposal: PublicProposal })
               </div>
             )}
             {content.stats.length > 0 && (
-              <div className="pp-stats" data-reveal>
+              <div className="pp-stats">
                 {content.stats.map((stat, index) => (
-                  <div key={index} className="pp-stat pp-tilt">
+                  <div key={index} className="pp-stat pp-tilt" data-reveal data-from="up" style={delay(index, 90)}>
                     <b>{stat.value}</b>
                     <span>{stat.label}</span>
                     {stat.source && <small>{stat.source}</small>}
@@ -159,7 +164,7 @@ export default function ProposalView({ proposal }: { proposal: PublicProposal })
         {content.sections.map((section, index) => (
           <section key={section.id} id={section.id} className="pp-sec">
             <div className="pp-wrap">
-              <div className="pp-grid" data-reveal>
+              <div className="pp-grid" data-reveal data-from="left">
                 <div className="pp-label"><span className="pp-num">{String(index + 1).padStart(2, "0")}</span>{plain(section.title).split(",")[0]!.slice(0, 34)}</div>
                 <div>
                   <h2 className="pp-h2"><Highlight text={section.title} /></h2>
@@ -167,10 +172,10 @@ export default function ProposalView({ proposal }: { proposal: PublicProposal })
                 </div>
               </div>
               {(section.items.length > 0 || section.aside) && (
-                <div className={section.aside ? "pp-cols" : "pp-cols single"} data-reveal>
+                <div className={section.aside ? "pp-cols" : "pp-cols single"}>
                   <Points section={section} />
                   {section.aside && (
-                    <aside className="pp-aside pp-tilt">
+                    <aside className="pp-aside pp-tilt" data-reveal data-from="right">
                       {section.aside.title && <h3>{section.aside.title}</h3>}
                       <ul>{section.aside.items.filter((item) => item.trim()).map((item, at) => <li key={at}>{item}</li>)}</ul>
                     </aside>
@@ -184,7 +189,7 @@ export default function ProposalView({ proposal }: { proposal: PublicProposal })
 
         <section className="pp-cta">
           <div className="pp-wrap">
-            <div className="pp-grid">
+            <div className="pp-grid" data-reveal data-from="zoom">
               <div className="pp-label" style={{ color: "#a8a6a0" }}><span className="pp-num" style={{ color: "var(--accent-on-dark)" }}>→</span>Next step</div>
               <div>
                 <h2 className="pp-h2"><Highlight text={content.ctaTitle} /></h2>
@@ -205,9 +210,37 @@ export default function ProposalView({ proposal }: { proposal: PublicProposal })
         </section>
       </main>
 
-      <footer className="pp-foot">
-        <div className="pp-wrap">{content.footer}</div>
-      </footer>
+      {motion ? (
+        <footer className="pp-foot3d">
+          <div className="pp-ghost" aria-hidden="true">{proposal.companyName}</div>
+          <div className="pp-wrap">
+            <div className="pp-foot-grid">
+              <div className="pp-foot-brand">
+                {logo && (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={logo} alt={proposal.companyName} referrerPolicy="no-referrer" />
+                )}
+                <p>{content.footer}</p>
+              </div>
+              <nav aria-label="Sections">
+                <h4>On this page</h4>
+                {content.sections.filter((section) => section.title.trim()).slice(0, 8).map((section) => <a key={section.id} href={`#${section.id}`}>{plain(section.title).split(",")[0]}</a>)}
+              </nav>
+              <div>
+                <h4>Contact</h4>
+                {sender.name && <p>{[sender.name, sender.role].filter(Boolean).join(", ")}</p>}
+                {sender.email && <a href={`mailto:${sender.email}`}>{sender.email}</a>}
+                <a href="#pp-top" className="pp-up no-print">Back to top ↑</a>
+              </div>
+            </div>
+            <p className="pp-foot-line">Prepared for {proposal.companyName} by {proposal.organizationName}.</p>
+          </div>
+        </footer>
+      ) : (
+        <footer className="pp-foot">
+          <div className="pp-wrap">{content.footer}</div>
+        </footer>
+      )}
     </div>
   );
 }

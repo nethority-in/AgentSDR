@@ -17,8 +17,11 @@ export function ProposalMotion() {
       (entries) => {
         for (const entry of entries) {
           if (entry.isIntersecting) {
-            entry.target.classList.add("in");
-            seen.unobserve(entry.target);
+            const card = entry.target as HTMLElement;
+            card.classList.add("in");
+            seen.unobserve(card);
+            // Once it has slid in, a card's lean must answer at once, not after its stagger.
+            window.setTimeout(() => card.style.setProperty("--d", "0ms"), 1400);
           }
         }
       },
@@ -26,14 +29,23 @@ export function ProposalMotion() {
     );
     root.querySelectorAll("[data-reveal]").forEach((element) => seen.observe(element));
 
+    const links = [...root.querySelectorAll<HTMLAnchorElement>(".pp-nav a[href^='#']")];
+    const targets = links.map((link) => document.getElementById(link.getAttribute("href")!.slice(1)));
     let frame = 0;
     const onScroll = () => {
       if (frame) return;
       frame = requestAnimationFrame(() => {
         frame = 0;
         root.style.setProperty("--sy", String(window.scrollY));
+        const max = document.documentElement.scrollHeight - window.innerHeight;
+        root.style.setProperty("--sp", String(max > 0 ? Math.min(1, window.scrollY / max) : 0));
+        // The section being read lights its link in the header.
+        let current = -1;
+        targets.forEach((target, at) => { if (target && target.getBoundingClientRect().top < window.innerHeight * 0.4) current = at; });
+        links.forEach((link, at) => link.classList.toggle("on", at === current));
       });
     };
+    onScroll();
     const onMove = (event: PointerEvent) => {
       root.style.setProperty("--mx", String((event.clientX / window.innerWidth - 0.5) * 2));
       root.style.setProperty("--my", String((event.clientY / window.innerHeight - 0.5) * 2));
