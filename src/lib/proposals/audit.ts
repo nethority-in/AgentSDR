@@ -74,7 +74,14 @@ const REVIEW_APPS: Array<[RegExp, string]> = [
 /** Ad, analytics and trust tags in the page's own code, as a found / not-found list. */
 export function trackingMap(html: string): TrackingItem[] {
   const t = findTrackers(html);
-  const tiktok = [...html.matchAll(/ttq\.load\(\s*['"]([A-Z0-9]{8,})['"]/g)].map((m) => m[1]!);
+  // Shopify's own sales-channel pixels are not in a script tag: the page carries them as web pixel settings
+  // ("pixel_id":"123","pixel_type":"facebook_pixel"), in either order.
+  const shopifyPixel = (type: string) =>
+    [...html.matchAll(/pixel_id\\?":\\?"([\w-]{6,})\\?",\\?"pixel_type\\?":\\?"([a-z_]+)\\?"|pixel_type\\?":\\?"([a-z_]+)\\?",\\?"pixel_id\\?":\\?"([\w-]{6,})/g)]
+      .filter((m) => (m[2] ?? m[3]) === type)
+      .map((m) => m[1] ?? m[4]!);
+  const metaIds = unique([...t.metaPixelIds, ...shopifyPixel("facebook_pixel")]);
+  const tiktok = unique([...[...html.matchAll(/ttq\.load\(\s*['"]([A-Z0-9]{8,})['"]/g)].map((m) => m[1]!), ...shopifyPixel("tiktok_pixel")]);
   const merchant = /google-site-verification|merchant-center|gtag\(\s*['"]config['"]\s*,\s*['"]AW-\d+\/|gmc/i.test(html);
   const reviews = REVIEW_APPS.find(([re]) => re.test(html))?.[1] ?? null;
   const tools = unique(
@@ -87,7 +94,7 @@ export function trackingMap(html: string): TrackingItem[] {
   );
   const item = (key: string, label: string, ids: string[], extra = ""): TrackingItem => ({ key, label, found: ids.length > 0, detail: ids.length ? `${ids.slice(0, 2).join(", ")}${extra}` : "Not found in the page code" });
   return [
-    item("meta", "Meta Pixel", t.metaPixelIds),
+    item("meta", "Meta Pixel", metaIds, t.metaPixelIds.length ? "" : " (via Shopify)"),
     item("ga4", "Google Analytics 4", t.ga4Ids),
     item("ads", "Google Ads tag", t.googleAdsIds),
     item("gtm", "Google Tag Manager", t.tagManagerIds),

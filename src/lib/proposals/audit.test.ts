@@ -30,6 +30,14 @@ describe("audit", () => {
     expect(home.shopify).toBe(true);
   });
 
+  test("a Shopify sales-channel pixel is found in the page's web pixel settings", () => {
+    const html = '{"configuration":"{\\"pixel_id\\":\\"2114007335677399\\",\\"pixel_type\\":\\"facebook_pixel\\"}"} cdn.shopify.com';
+    const meta = analyseHome(html).tracking.find((t) => t.key === "meta");
+    expect(meta?.found).toBe(true);
+    expect(meta?.detail).toContain("2114007335677399");
+    expect(meta?.detail).toContain("Shopify");
+  });
+
   test("catalogue numbers: sale, sold out, gaps", () => {
     const { catalog, soldOutItems } = analyseCatalog(PRODUCTS, "https://shop.example");
     expect(catalog).toMatchObject({ count: 2, onSale: 1, avgDiscountPct: 50, soldOut: 1, thinDescriptions: 1, missingAlt: 1, newIn30d: 1, untyped: 1 });
