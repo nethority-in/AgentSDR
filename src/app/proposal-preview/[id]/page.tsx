@@ -26,7 +26,7 @@ export default async function ProposalPreviewPage({ params }: { params: Promise<
   const { company, proposal } = loaded;
   return (
     <>
-      <div style={{ position: "fixed", left: 12, bottom: 12, zIndex: 50, background: "#111", color: "#fff", font: "600 12px system-ui", padding: "6px 12px", borderRadius: 999, opacity: 0.85 }} className="no-print">
+      <div style={{ position: "fixed", right: 12, bottom: 12, zIndex: 50, background: "#111", color: "#fff", font: "600 12px system-ui", padding: "6px 12px", borderRadius: 999, opacity: 0.85 }} className="no-print">
         Preview · {proposal.status === "published" ? "published" : "draft, not visible to them yet"}
       </div>
       <ProposalView

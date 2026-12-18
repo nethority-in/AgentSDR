@@ -351,6 +351,24 @@ export const STORE_CSS = `
 .pp-accepted{font-weight:600;color:var(--accent-on-dark,#fff);margin:0}
 .pp-video{margin-top:18px;max-width:560px;border-radius:14px;overflow:hidden;aspect-ratio:16/9;background:#000}
 .pp-video iframe,.pp-video video{width:100%;height:100%;border:0}
+/* closing box and footer: smaller type, tighter spacing */
+.m3d .pp-cta{padding:56px 0}
+.m3d .pp-cta .pp-h2{font-size:clamp(20px,1.9vw,28px);max-width:24em}
+.m3d .pp-cta .pp-body{font-size:14.5px;max-width:34em;margin-top:12px}
+.m3d .pp-cta .pp-actions{margin-top:20px}
+.m3d .pp-cta .pp-btn{padding:9px 16px;font-size:13.5px}
+.m3d .pp-extras{justify-content:center;margin-top:12px;gap:8px}
+.m3d .pp-who{margin-top:22px;font-size:13px;gap:10px}
+.m3d .pp-avatar{width:34px;height:34px;font-size:12px}
+.pp-accept input{height:38px;min-width:200px;font-size:13.5px}
+.m3d .pp-accept{justify-content:center}
+.m3d .pp-foot3d{padding-top:28px}
+.m3d .pp-foot-mail{font-size:clamp(14px,1.1vw,17px)}
+.m3d .pp-foot-mail small{font-size:10.5px;margin-bottom:6px}
+.m3d .pp-foot-bar{margin-top:18px;padding:12px 0}
+.m3d .pp-foot-links a{font-size:11.5px;padding:4px 11px}
+.m3d .pp-foot-line{font-size:11px;margin-bottom:12px}
+.m3d .pp-ticker span{font-size:12px}
 @media (max-width:900px){.pp-blocks,.pp-track,.pp-fixes,.pp-calc,.pp-calc-out{grid-template-columns:1fr}.pp-score{grid-template-columns:1fr;justify-items:center}.pp-mocks{grid-template-columns:1fr}.pp-bars{width:100%}}
 @media print{.pp-calc,.pp-accept,.pp-extras{display:none}}
 `;
