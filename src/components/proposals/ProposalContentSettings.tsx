@@ -86,7 +86,7 @@ export default function ProposalContentSettings({ canEdit }: { canEdit: boolean 
       <div>
         <label className="mb-1.5 block text-label-sm text-text-strong-950">Google PageSpeed API key (for the mobile speed score)</label>
         <input type="password" autoComplete="off" value={key} disabled={!canEdit} placeholder={keySet && !clearKey ? "A key is saved. Type a new one to replace it." : "Paste the key"} onChange={(event) => { setKey(event.target.value); setSaved(false); }} className="h-9 w-full rounded-lg border border-stroke-soft-200 bg-bg-white-0 px-3 text-paragraph-sm" />
-        <p className="mt-1 text-paragraph-xs text-text-sub-600">Stored encrypted and never shown again. Without it Google's shared daily limit is often used up and the speed score shows "not measured".{keySet && <> <button type="button" className="underline" onClick={() => { setClearKey(true); setKeySet(false); setSaved(false); }}>Remove the saved key</button></>}</p>
+        <p className="mt-1 text-paragraph-xs text-text-sub-600">Stored encrypted and never shown again. Without it Google&rsquo;s shared daily limit is often used up and the speed score shows &ldquo;not measured&rdquo;. The key must also allow the Chrome UX Report API for the real-visitor speed.{keySet && <> <button type="button" className="underline" onClick={() => { setClearKey(true); setKeySet(false); setSaved(false); }}>Remove the saved key</button></>}</p>
       </div>
       <div className="flex items-center gap-3">
         <Button.Root variant="primary" mode="filled" size="small" disabled={busy || !canEdit} onClick={() => void save()}>{busy ? "Saving…" : "Save"}</Button.Root>
