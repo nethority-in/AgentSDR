@@ -33,12 +33,7 @@ export type ProposalSection = {
 /** How the company's own page looks: its logo and main colour, read from its site. Both optional. */
 export type ProposalBrand = { logoUrl: string | null; color: string | null };
 
-/** How the page looks: the plain document, or the dark one with 3D shapes and motion. */
-export const PAGE_STYLES = ["classic", "motion"] as const;
-export type PageStyle = (typeof PAGE_STYLES)[number];
-
 export type ProposalContent = {
-  style?: PageStyle;
   kicker: string;
   headline: string;
   intro: string;
@@ -124,7 +119,6 @@ export function newSectionId(): string {
 export function defaultProposalContent(companyName: string, sender: ProposalSender, today: Date = new Date()): ProposalContent {
   const date = today.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
   return {
-    style: "motion",
     kicker: `A proposal for ${companyName} · ${date}`,
     headline: `[[One sentence: what ${companyName} gets, and how it is measured]]`,
     intro: `[[Two or three sentences: what we looked at (public sources only, say which) and what we did not see.]]`,
@@ -252,8 +246,7 @@ export function parseProposalContent(raw: unknown): ParsedContent {
   const brandInput = input.brand && typeof input.brand === "object" ? (input.brand as Record<string, unknown>) : null;
   const brand: ProposalBrand | undefined = brandInput ? { logoUrl: safeLogoUrl(brandInput.logoUrl), color: normalizeHex(brandInput.color) } : undefined;
   const photos = Array.isArray(input.photos) ? input.photos.map(safePhotoUrl).filter((url): url is string => !!url).slice(0, MAX_PHOTOS) : [];
-  const style = PAGE_STYLES.find((candidate) => candidate === input.style);
-  return { ok: true, content: { ...(style ? { style } : {}), ...(brand ? { brand } : {}), ...(photos.length ? { photos } : {}), kicker: kicker!, headline: headline!, intro: intro!, stats, sections, ctaTitle: ctaTitle!, ctaBody: ctaBody!, ctaLabel: ctaLabel!, footer: footer! } };
+  return { ok: true, content: { ...(brand ? { brand } : {}), ...(photos.length ? { photos } : {}), kicker: kicker!, headline: headline!, intro: intro!, stats, sections, ctaTitle: ctaTitle!, ctaBody: ctaBody!, ctaLabel: ctaLabel!, footer: footer! } };
 }
 
 /** Why a proposal cannot go live yet, or null when it can. */

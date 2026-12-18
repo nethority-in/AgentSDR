@@ -7,7 +7,7 @@ import * as Textarea from "@/components/alignui/textarea";
 import { Frame, FrameHeader, FramePanel } from "@/components/analytics/kit/Frame";
 import { FormError, TextField } from "@/components/calls/fields";
 import { PageContainer, PageHeader } from "@/components/page/PageHeader";
-import { findPlaceholders, LIMITS, newSectionId, SECTION_LAYOUTS, PAGE_STYLES, type PageStyle, type ProposalContent, type ProposalSender, type ProposalStatus } from "@/lib/proposals/contract";
+import { findPlaceholders, LIMITS, newSectionId, SECTION_LAYOUTS, type ProposalContent, type ProposalSender, type ProposalStatus } from "@/lib/proposals/contract";
 
 type Initial = { slug: string; status: ProposalStatus; content: ProposalContent; sender: ProposalSender; viewCount: number; lastViewedAt: string | null };
 
@@ -161,12 +161,6 @@ export default function ProposalEditor({ company, organizationName, initial, sta
             <Frame className="mt-6">
               <FrameHeader title="Their look" description="Their logo and main colour, read from their site. Change or clear them if they are wrong." />
               <FramePanel className="grid grid-cols-1 gap-3 p-4 sm:grid-cols-[1fr_12rem] sm:items-end">
-                <label className="flex items-center gap-3 text-label-sm text-text-strong-950 sm:col-span-2">
-                  Page style
-                  <select value={content.style ?? "classic"} onChange={(event) => edit({ style: event.target.value as PageStyle })} className="h-9 rounded-lg border border-stroke-soft-200 bg-bg-white-0 px-2 text-paragraph-sm font-normal">
-                    {PAGE_STYLES.map((style) => <option key={style} value={style}>{style === "motion" ? "3D motion (dark, animated)" : "Classic (light document)"}</option>)}
-                  </select>
-                </label>
                 <div className="flex items-end gap-3">
                   <TextField className="flex-1" label="Logo address (https)" value={content.brand?.logoUrl?.startsWith("data:") ? "" : content.brand?.logoUrl ?? ""} placeholder={content.brand?.logoUrl?.startsWith("data:") ? "Uploaded file (type a link to replace it)" : "https://…/logo.png"} onChange={(logoUrl) => edit({ brand: { logoUrl: logoUrl.trim() || null, color: content.brand?.color ?? null } })} />
                   {content.brand?.logoUrl && (

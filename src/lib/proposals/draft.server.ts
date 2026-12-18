@@ -92,7 +92,7 @@ export async function draftProposalFromWebsite(
     await saveProposal(companyId, { content: { ...existing.content, brand, ...(photos.length ? { photos } : {}) } });
     return { ok: false, status: 502, error: "The AI could not write a draft" };
   }
-  const saved = await saveProposal(companyId, { content: { ...content, style: existing.content.style, brand, ...(photos.length ? { photos } : {}) } });
+  const saved = await saveProposal(companyId, { content: { ...content, brand, ...(photos.length ? { photos } : {}) } });
   if (!saved) return { ok: false, status: 404, error: "Company not found" };
   return { ok: true, proposal: saved, pagesRead: facts.pages.map((page) => page.url), unreadable: facts.unreadable };
 }

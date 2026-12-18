@@ -62,7 +62,6 @@ export function proposalFromDraftOutput(output: string, companyName: string, sen
     ? input.sections.map((section) => ({ ...((section ?? {}) as Record<string, unknown>), id: newSectionId() }))
     : input.sections;
   return parseProposalContent({
-    style: base.style,
     kicker: base.kicker,
     headline: input.headline,
     intro: input.intro,

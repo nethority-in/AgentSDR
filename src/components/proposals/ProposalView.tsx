@@ -38,9 +38,65 @@ const onDark = (hex: string) => {
 const side = (index: number) => (index % 2 === 0 ? "left" : "right");
 const delay = (index: number, step: number) => ({ "--d": `${Math.min(index, 6) * step}ms` }) as React.CSSProperties;
 
+/** Darkens a colour towards black so it reads as text on the light page. */
+const darken = (hex: string) => {
+  const mix = (at: number) => Math.round(parseInt(hex.slice(at, at + 2), 16) * 0.7).toString(16).padStart(2, "0");
+  return `#${mix(1)}${mix(3)}${mix(5)}`;
+};
+
+const KIND = /^(right|problem)\s*:\s*/i;
+const capitalise = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+
+/** "Right: tracking | …" and "Problem: …" points, kept apart: what is already right, and what needs fixing. */
+function splitKinds(items: string[]) {
+  const right: string[] = [];
+  const problems: string[] = [];
+  const other: string[] = [];
+  for (const item of items) {
+    const kind = item.match(KIND)?.[1]?.toLowerCase();
+    const text = capitalise(item.replace(KIND, ""));
+    if (kind === "right") right.push(text);
+    else if (kind === "problem") problems.push(text);
+    else other.push(item);
+  }
+  return { right, problems, other };
+}
+
+function KindGroup({ tone, title, items }: { tone: "good" | "bad"; title: string; items: string[] }) {
+  if (!items.length) return null;
+  return (
+    <div className={`pp-group ${tone}`}>
+      <h3><span className="pp-badge" aria-hidden="true">{tone === "good" ? "✓" : "!"}</span>{title}<em>{items.length}</em></h3>
+      <ul>
+        {items.map((item, index) => {
+          const { lead, rest } = splitPoint(item);
+          return (
+            <li key={index} className="pp-tilt" data-reveal data-from={tone === "good" ? "left" : "right"} style={delay(index, 70)}>
+              {lead && <span className="pp-lead">{lead}</span>}
+              <span className={lead ? "pp-rest" : undefined}>{rest}</span>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}
+
 function Points({ section }: { section: ProposalSection }) {
   const layout = section.layout ?? "rows";
   if (!section.items.length) return null;
+  const kinds = splitKinds(section.items);
+  if (kinds.right.length || kinds.problems.length) {
+    return (
+      <div className="pp-kinds">
+        <div className="pp-split">
+          <KindGroup tone="good" title="Already right" items={kinds.right} />
+          <KindGroup tone="bad" title="Needs fixing" items={kinds.problems} />
+        </div>
+        {kinds.other.length > 0 && <Points section={{ ...section, items: kinds.other }} />}
+      </div>
+    );
+  }
   if (layout === "chips") {
     return <ul className="pp-chips">{section.items.map((item, index) => <li key={index} data-reveal data-from="zoom" style={delay(index, 40)}>{item}</li>)}</ul>;
   }
@@ -90,17 +146,17 @@ export default function ProposalView({ proposal }: { proposal: PublicProposal })
     "--accent-soft": rgba(accent, 0.2),
     "--accent-soft-dark": rgba(accent, 0.4),
     "--accent-on-dark": onDark(accent),
+    "--accent-deep": darken(accent),
   } as React.CSSProperties;
   const initials = (sender.name || proposal.organizationName).split(/\s+/).map((word) => word[0]).join("").slice(0, 2).toUpperCase();
 
-  const motion = content.style === "motion";
   return (
-    <div id="pp-top" className={motion ? "pp m3d" : "pp"} style={vars}>
-      <style dangerouslySetInnerHTML={{ __html: motion ? PROPOSAL_CSS + MOTION_CSS : PROPOSAL_CSS }} />
-      {motion && <ProposalMotion />}
+    <div id="pp-top" className="pp m3d" style={vars}>
+      <style dangerouslySetInnerHTML={{ __html: PROPOSAL_CSS + MOTION_CSS }} />
+      <ProposalMotion />
 
       <div className="pp-top no-print">
-        {motion && <div className="pp-progress" aria-hidden="true" />}
+        <div className="pp-progress" aria-hidden="true" />
         <div className="pp-wrap">
           <div className="pp-brand">
             {logo && (
@@ -120,26 +176,22 @@ export default function ProposalView({ proposal }: { proposal: PublicProposal })
       <main>
         <div className="pp-wrap">
           <section className="pp-hero">
-            {motion && (
-              <div className="pp-scene" aria-hidden="true">
-                <div className="pp-stage">
-                  <div className="pp-cube"><i /><i /><i /><i /><i /><i /></div>
-                  <div className="pp-ring r1" />
-                  <div className="pp-ring r2" />
-                  <div className="pp-orb" />
-                </div>
+            <div className="pp-scene" aria-hidden="true">
+              <div className="pp-stage">
+                <div className="pp-cube"><i /><i /><i /><i /><i /><i /></div>
+                <div className="pp-ring r1" />
+                <div className="pp-ring r2" />
+                <div className="pp-orb" />
               </div>
-            )}
-            {motion && (
-              <div className="pp-logo-top" data-reveal data-from="zoom">
-                {logo ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={logo} alt={proposal.companyName} referrerPolicy="no-referrer" />
-                ) : (
-                  <span>{proposal.companyName}</span>
-                )}
-              </div>
-            )}
+            </div>
+            <div className="pp-logo-top" data-reveal data-from="zoom">
+              {logo ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={logo} alt={proposal.companyName} referrerPolicy="no-referrer" />
+              ) : (
+                <span>{proposal.companyName}</span>
+              )}
+            </div>
             <p className="pp-kicker" data-reveal>{content.kicker}</p>
             <h1 className="pp-h1" data-reveal style={{ "--d": "80ms" } as React.CSSProperties}><Highlight text={content.headline} /></h1>
             <p className="pp-intro" data-reveal style={{ "--d": "160ms" } as React.CSSProperties}>{content.intro}</p>
@@ -220,7 +272,6 @@ export default function ProposalView({ proposal }: { proposal: PublicProposal })
         </section>
       </main>
 
-      {motion ? (
         <footer className="pp-foot3d">
           <div className="pp-wrap">
             {sender.email ? (
@@ -244,11 +295,6 @@ export default function ProposalView({ proposal }: { proposal: PublicProposal })
             <div>{Array.from({ length: 10 }, (_, at) => <span key={at}>{proposal.companyName} × {proposal.organizationName}</span>)}</div>
           </div>
         </footer>
-      ) : (
-        <footer className="pp-foot">
-          <div className="pp-wrap">{content.footer}</div>
-        </footer>
-      )}
     </div>
   );
 }
