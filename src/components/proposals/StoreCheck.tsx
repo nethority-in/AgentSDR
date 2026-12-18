@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import type { AuditProduct, SiteAudit } from "@/lib/proposals/audit";
+import { fieldRating, type AuditProduct, type SiteAudit } from "@/lib/proposals/audit";
 import { upcomingOccasions } from "@/lib/proposals/calendar";
 import { ProposalCalculator } from "./ProposalCalculator";
 
@@ -146,6 +146,40 @@ export function StoreCheck({ audit, companyName, logo, hide, preview }: { audit:
             <Block title="Where buyers also look" note="Marketplaces that appear in what Google suggests when people type your products.">
               <ul className="pp-chips">{audit.marketplaces.map((name) => <li key={name}>{name}</li>)}</ul>
               {audit.keywords[0] && <p className="pp-sub">Google suggests for &ldquo;{audit.keywords[0].seed}&rdquo;: {audit.keywords[0].suggestions.slice(0, 5).join(", ")}.</p>}
+            </Block>
+          )}
+
+          {show("reviews") && audit.reviews.checkedUrl && (
+            <Block title="Reviews and stars" note="Read from one product page: your best seller.">
+              <div className="pp-rev">
+                <b>{audit.reviews.ratingValue !== null ? `${audit.reviews.ratingValue.toFixed(1)} ★` : "No star rating"}</b>
+                <span>{audit.reviews.reviewCount !== null ? `${audit.reviews.reviewCount.toLocaleString("en-IN")} reviews declared to Google` : "No review count declared to Google"}</span>
+                <small>{audit.reviews.app ? `Reviews app: ${audit.reviews.app}` : "No reviews app found on the page"}</small>
+              </div>
+            </Block>
+          )}
+
+          {show("offers") && audit.offerChecks.length > 0 && (
+            <Block title="Offer check" note="What a shopper looks for first, on the pages we read.">
+              <ul className="pp-track">
+                {audit.offerChecks.map((item, index) => (
+                  <li key={item.key} className={item.found ? "ok" : "no"} data-reveal data-from="zoom" style={delay(index, 40)}>
+                    <span aria-hidden="true">{item.found ? "✓" : "✕"}</span>
+                    <b>{item.label}</b>
+                    <small>{item.detail}</small>
+                  </li>
+                ))}
+              </ul>
+            </Block>
+          )}
+
+          {show("field") && audit.field && (
+            <Block title="Real visitor speed" note="What real people on phones experienced on your site over the last 28 days (Chrome UX Report, typical visitor).">
+              <ul className="pp-field">
+                {audit.field.lcpMs !== null && <li className={fieldRating("lcp", audit.field.lcpMs)}><b>{(audit.field.lcpMs / 1000).toFixed(1)}s</b><span>Main content appears</span><small>Google wants 2.5s or less</small></li>}
+                {audit.field.inpMs !== null && <li className={fieldRating("inp", audit.field.inpMs)}><b>{Math.round(audit.field.inpMs)}ms</b><span>Reply to a tap</span><small>Google wants 200ms or less</small></li>}
+                {audit.field.cls !== null && <li className={fieldRating("cls", audit.field.cls)}><b>{audit.field.cls}</b><span>Page jumping</span><small>Google wants 0.1 or less</small></li>}
+              </ul>
             </Block>
           )}
 

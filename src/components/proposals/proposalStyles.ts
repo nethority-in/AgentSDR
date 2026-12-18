@@ -339,6 +339,11 @@ export const STORE_CSS = `
 .pp-calc-out{grid-column:1/-1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
 .pp-calc-out span{display:grid;gap:4px;font-size:12.5px;color:var(--muted);padding:14px;border-radius:14px;background:rgba(255,255,255,.7);border:1px solid var(--line)}
 .pp-calc-out b{font-size:22px;color:var(--ink);overflow-wrap:anywhere}
+.pp-rev{display:grid;gap:4px;margin-top:14px}.pp-rev b{font-size:34px;letter-spacing:-.02em}.pp-rev span{font-size:14px}.pp-rev small{font-size:12px;color:var(--muted)}
+.pp-field{list-style:none;margin:16px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
+.pp-field li{display:grid;gap:3px;padding:14px;border-radius:14px;border:1px solid var(--line);background:#fff}
+.pp-field li b{font-size:26px}.pp-field li span{font-size:13px}.pp-field li small{font-size:11.5px;color:var(--muted)}
+.pp-field li.good b{color:#1f9d63}.pp-field li.mid b{color:#b88100}.pp-field li.bad b{color:#d64545}
 .pp-extras{display:flex;flex-wrap:wrap;gap:10px;margin-top:22px;align-items:center}
 .pp-accept{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
 .pp-accept input{height:44px;border-radius:999px;border:1px solid var(--line);padding:0 18px;font-size:15px;min-width:240px;background:#fff;color:#14151c}

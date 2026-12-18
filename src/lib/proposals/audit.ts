@@ -13,6 +13,10 @@ export type Effort = "Easy" | "Medium" | "Big";
 export type AuditFix = { title: string; why: string; effort: Effort };
 export type AuditScores = { tracking: number | null; speed: number | null; seo: number | null; offers: number | null; trust: number | null; overall: number | null };
 
+export type ReviewsInfo = { app: string | null; ratingValue: number | null; reviewCount: number | null; checkedUrl: string | null };
+/** Real visitors' mobile speed (Chrome UX Report, 75th percentile). */
+export type FieldSpeed = { lcpMs: number | null; cls: number | null; inpMs: number | null };
+
 export type SiteAudit = {
   domain: string;
   readOn: string;
@@ -42,6 +46,9 @@ export type SiteAudit = {
   seo: { titleLength: number | null; descriptionLength: number | null; productSchema: boolean; ratingSchema: boolean; ogImage: boolean; sitemap: boolean | null };
   speed: null | { score: number; lcp: string | null; cls: string | null; tbt: string | null };
   social: string[];
+  reviews: ReviewsInfo;
+  offerChecks: TrackingItem[];
+  field: FieldSpeed | null;
   marketplaces: string[];
   keywords: SearchSuggestions[];
   scores: AuditScores;
@@ -62,7 +69,7 @@ export function detectCurrency(text: string): string {
 }
 
 const REVIEW_APPS: Array<[RegExp, string]> = [
-  [/judge\.me|judgeme/i, "Judge.me"],
+  [/judge\.me|judgeme|jdgm/i, "Judge.me"],
   [/yotpo/i, "Yotpo"],
   [/stamped\.io/i, "Stamped"],
   [/loox\.io/i, "Loox"],
@@ -70,6 +77,8 @@ const REVIEW_APPS: Array<[RegExp, string]> = [
   [/trustpilot/i, "Trustpilot"],
   [/reviews\.io|ryviu|fera\.ai/i, "a reviews app"],
 ];
+
+export const reviewApp = (html: string): string | null => REVIEW_APPS.find(([re]) => re.test(html))?.[1] ?? null;
 
 /** Ad, analytics and trust tags in the page's own code, as a found / not-found list. */
 export function trackingMap(html: string): TrackingItem[] {
@@ -83,7 +92,7 @@ export function trackingMap(html: string): TrackingItem[] {
   const metaIds = unique([...t.metaPixelIds, ...shopifyPixel("facebook_pixel")]);
   const tiktok = unique([...[...html.matchAll(/ttq\.load\(\s*['"]([A-Z0-9]{8,})['"]/g)].map((m) => m[1]!), ...shopifyPixel("tiktok_pixel")]);
   const merchant = /google-site-verification|merchant-center|gtag\(\s*['"]config['"]\s*,\s*['"]AW-\d+\/|gmc/i.test(html);
-  const reviews = REVIEW_APPS.find(([re]) => re.test(html))?.[1] ?? null;
+  const reviews = reviewApp(html);
   const tools = unique(
     [
       /clarity\.ms/i.test(html) ? "Microsoft Clarity" : "",
@@ -280,6 +289,53 @@ export function findMarketplaces(suggestions: SearchSuggestions[]): string[] {
   return MARKETPLACES.filter(([re]) => re.test(all)).map(([, name]) => name);
 }
 
+/* ------------------------------------------------- reviews, offer check, field speed */
+
+/** Star rating and review count a product page declares in its structured data, and the reviews app it loads. */
+export function analyseReviews(html: string, checkedUrl: string | null): ReviewsInfo {
+  const ld = [...html.matchAll(/<script[^>]+application\/ld\+json[^>]*>([\s\S]*?)<\/script>/gi)].map((m) => m[1]!).join(" ");
+  const rating = ld.match(/"ratingValue"\s*:\s*"?([\d.]+)"?/)?.[1];
+  const count = ld.match(/"(?:reviewCount|ratingCount)"\s*:\s*"?(\d+)"?/)?.[1];
+  const value = rating ? Number(rating) : null;
+  return { app: reviewApp(html), ratingValue: value !== null && value > 0 && value <= 5 ? value : null, reviewCount: count ? Number(count) : null, checkedUrl };
+}
+
+/** What a shopper looks for first: delivery, payment and return promises, read from the text of the pages. */
+export function analyseOfferChecks(text: string, policies: SiteAudit["policies"]): TrackingItem[] {
+  const free = text.match(/free\s+(?:shipping|delivery)[^.\n]{0,60}/i)?.[0];
+  const prepaid = text.match(/(\d{1,2})\s?%\s*off[^.\n]{0,30}prepaid|prepaid[^.\n]{0,40}?(\d{1,2})\s?%/i);
+  const item = (key: string, label: string, found: boolean, yes: string, no = "Not seen on the pages we read"): TrackingItem => ({ key, label, found, detail: found ? yes : no });
+  return [
+    item("free", "Free shipping", !!free, free ? free.trim().slice(0, 80) : ""),
+    item("cod", "Cash on delivery", /cash on delivery|\bCOD\b/i.test(text), "Offered"),
+    item("returns", "Easy returns", policies.returnPage || /easy returns?|returns? (?:accepted|within)/i.test(text), policies.returnDays.length ? `Returns stated: ${policies.returnDays[0]} days` : "A returns page exists"),
+    item("prepaid", "Prepaid discount", !!prepaid, prepaid ? `${prepaid[1] ?? prepaid[2]}% off for prepaid orders` : ""),
+    item("upi", "UPI and wallets", /\bUPI\b|google ?pay|phonepe|paytm/i.test(text), "Shown"),
+    item("emi", "EMI", /\bEMI\b/i.test(text), "Shown"),
+    item("first", "First-order offer", /(?:first|1st)\s+(?:order|purchase)|welcome\s?\d*\b/i.test(text), "Shown"),
+  ];
+}
+
+const metric = (v: unknown): number | null => {
+  const n = typeof v === "number" ? v : typeof v === "string" ? Number(v) : NaN;
+  return Number.isFinite(n) && n >= 0 ? n : null;
+};
+
+/** The 75th-percentile mobile numbers from a Chrome UX Report answer; null when there is no data for the site. */
+export function parseCrux(raw: unknown): FieldSpeed | null {
+  const m = ((raw as { record?: { metrics?: Record<string, { percentiles?: { p75?: unknown } }> } } | null)?.record?.metrics ?? {}) as Record<string, { percentiles?: { p75?: unknown } }>;
+  const lcpMs = metric(m.largest_contentful_paint?.percentiles?.p75);
+  const cls = metric(m.cumulative_layout_shift?.percentiles?.p75);
+  const inpMs = metric(m.interaction_to_next_paint?.percentiles?.p75);
+  return lcpMs === null && cls === null && inpMs === null ? null : { lcpMs, cls, inpMs };
+}
+
+/** Google's own thresholds: good / needs work / poor. */
+export function fieldRating(kind: "lcp" | "cls" | "inp", value: number): "good" | "mid" | "bad" {
+  const [good, poor] = kind === "lcp" ? [2500, 4000] : kind === "cls" ? [0.1, 0.25] : [200, 500];
+  return value <= good ? "good" : value <= poor ? "mid" : "bad";
+}
+
 /* --------------------------------------------------------------------- scores */
 
 /** Five 0 to 100 scores from the facts; one that could not be measured is null and left out of the overall. */
@@ -307,7 +363,7 @@ export function scoreAudit(audit: Pick<SiteAudit, "tracking" | "speed" | "seo" |
 }
 
 /** The fix-first list: what is missing or contradictory, easiest first within its weight. */
-export function fixList(audit: Pick<SiteAudit, "tracking" | "speed" | "seo" | "offers" | "policies" | "catalog" | "marketplaces">): AuditFix[] {
+export function fixList(audit: Pick<SiteAudit, "tracking" | "speed" | "seo" | "offers" | "policies" | "catalog" | "marketplaces" | "reviews" | "offerChecks" | "field">): AuditFix[] {
   const fixes: AuditFix[] = [];
   const has = (key: string) => audit.tracking.find((t) => t.key === key)?.found ?? false;
   if (!has("meta")) fixes.push({ title: "Check the Meta Pixel", why: "It is not in the page code we can read (on Shopify it can be loaded another way). If it is really missing, Meta cannot learn who buys.", effort: "Easy" });
@@ -317,6 +373,10 @@ export function fixList(audit: Pick<SiteAudit, "tracking" | "speed" | "seo" | "o
   if (audit.policies.contradiction) fixes.push({ title: "Check the policy pages agree", why: `${audit.policies.contradiction}. If they describe the same step this is fine; if not, shoppers who see two promises hesitate or ask support.`, effort: "Easy" });
   if (!has("reviews")) fixes.push({ title: "Show reviews on product pages", why: "No reviews app was found; reviews are the first thing a new buyer looks for.", effort: "Medium" });
   if (audit.speed && audit.speed.score < 50) fixes.push({ title: "Speed up the mobile page", why: `Google rates the mobile page ${audit.speed.score} out of 100${audit.speed.lcp ? ` (main image loads in ${audit.speed.lcp})` : ""}. Slow pages waste ad clicks.`, effort: "Big" });
+  if (audit.reviews.checkedUrl && audit.reviews.ratingValue === null) fixes.push({ title: "Show star ratings in Google", why: "The product page we checked does not declare a rating, so Google cannot show stars next to the result.", effort: "Medium" });
+  const missingOffers = audit.offerChecks.filter((o) => !o.found && ["free", "cod", "returns"].includes(o.key));
+  if (audit.offerChecks.length && missingOffers.length) fixes.push({ title: `Show ${missingOffers.map((o) => o.label.toLowerCase()).join(", ")} clearly`, why: "Shoppers look for these first; we did not see them on the pages we read.", effort: "Easy" });
+  if (audit.field?.lcpMs != null && fieldRating("lcp", audit.field.lcpMs) !== "good") fixes.push({ title: "Make the main image load faster for real visitors", why: `Real mobile visitors wait ${(audit.field.lcpMs / 1000).toFixed(1)} seconds for the main content (Google wants 2.5 or less).`, effort: "Big" });
   if (!audit.seo.productSchema) fixes.push({ title: "Add product structured data", why: "Without it Google cannot show price and stock in results.", effort: "Medium" });
   if (audit.seo.descriptionLength === null || audit.seo.descriptionLength < 70) fixes.push({ title: "Write a proper home page description", why: "The search result snippet is missing or too short to sell the click.", effort: "Easy" });
   if (audit.seo.titleLength !== null && audit.seo.titleLength > 65) fixes.push({ title: "Shorten the home page title", why: `It is ${audit.seo.titleLength} characters; Google cuts it near 60.`, effort: "Easy" });
@@ -327,7 +387,7 @@ export function fixList(audit: Pick<SiteAudit, "tracking" | "speed" | "seo" | "o
   if (audit.offers.freeShippingFrom === null && !audit.offers.codes.length && !audit.offers.percentOff.length) fixes.push({ title: "State one clear offer", why: "No code, percent-off or free-shipping threshold was visible on the pages we read.", effort: "Easy" });
   if (audit.marketplaces.length) fixes.push({ title: `Win the searches that end on ${audit.marketplaces.slice(0, 2).join(" and ")}`, why: "Buyers typing their products also type those marketplaces' names.", effort: "Big" });
   const weight: Record<Effort, number> = { Easy: 0, Medium: 1, Big: 2 };
-  return fixes.sort((a, b) => weight[a.effort] - weight[b.effort]).slice(0, 8);
+  return fixes.sort((a, b) => weight[a.effort] - weight[b.effort]).slice(0, 10);
 }
 
 /** Everything the script read, scored and turned into a fix list. */
@@ -381,6 +441,9 @@ export function cleanAudit(raw: unknown): SiteAudit | undefined {
     seo: { titleLength: numOrNull(seo.titleLength), descriptionLength: numOrNull(seo.descriptionLength), productSchema: seo.productSchema === true, ratingSchema: seo.ratingSchema === true, ogImage: seo.ogImage === true, sitemap: typeof seo.sitemap === "boolean" ? seo.sitemap : null },
     speed: speed ? { score: clamp(num(speed.score)), lcp: speed.lcp ? str(speed.lcp, 20) : null, cls: speed.cls ? str(speed.cls, 20) : null, tbt: speed.tbt ? str(speed.tbt, 20) : null } : null,
     social: arr(a.social, 6).map((s) => str(s, 20)),
+    reviews: { app: obj(a.reviews).app ? str(obj(a.reviews).app, 40) : null, ratingValue: numOrNull(obj(a.reviews).ratingValue), reviewCount: numOrNull(obj(a.reviews).reviewCount), checkedUrl: safePhotoUrl(obj(a.reviews).checkedUrl) },
+    offerChecks: arr(a.offerChecks, 10).map((t) => ({ key: str(obj(t).key, 20), label: str(obj(t).label, 60), found: obj(t).found === true, detail: str(obj(t).detail, 160) })),
+    field: a.field ? { lcpMs: numOrNull(obj(a.field).lcpMs), cls: numOrNull(obj(a.field).cls), inpMs: numOrNull(obj(a.field).inpMs) } : null,
     marketplaces: arr(a.marketplaces, 8).map((s) => str(s, 20)),
     keywords: arr(a.keywords, 5).map((k) => ({ seed: str(obj(k).seed, 80), suggestions: arr(obj(k).suggestions, 10).map((s) => str(s, 80)) })),
   };

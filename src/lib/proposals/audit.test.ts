@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { analyseCatalog, analyseHome, analyseOffers, analysePolicies, cleanAudit, finalizeAudit, findMarketplaces, type SiteAudit } from "./audit";
+import { analyseCatalog, analyseHome, analyseOfferChecks, analyseOffers, analysePolicies, analyseReviews, cleanAudit, finalizeAudit, findMarketplaces, fieldRating, parseCrux, type SiteAudit } from "./audit";
 import { buildFromAudit } from "./build";
 import { upcomingOccasions } from "./calendar";
 import { defaultProposalContent, findPlaceholders, parseProposalContent } from "./contract";
@@ -38,6 +38,16 @@ describe("audit", () => {
     expect(meta?.detail).toContain("Shopify");
   });
 
+  test("reviews, offer check and real visitor speed", () => {
+    const page = '<script type="application/ld+json">{"@type":"Product","aggregateRating":{"ratingValue":"4.6","reviewCount":"212"}}</script><div class="jdgm-widget"></div>';
+    expect(analyseReviews(page, "https://x.com/p")).toEqual({ app: "Judge.me", ratingValue: 4.6, reviewCount: 212, checkedUrl: "https://x.com/p" });
+    const checks = analyseOfferChecks("Free shipping above Rs. 999. Cash on Delivery available. Extra 10% off on prepaid orders. Pay by UPI.", { returnPage: true, returnDays: [7], deliveryDays: [], contradiction: null });
+    expect(Object.fromEntries(checks.map((c) => [c.key, c.found]))).toEqual({ free: true, cod: true, returns: true, prepaid: true, upi: true, emi: false, first: false });
+    expect(parseCrux({ record: { metrics: { largest_contentful_paint: { percentiles: { p75: 3100 } }, cumulative_layout_shift: { percentiles: { p75: "0.05" } } } } })).toEqual({ lcpMs: 3100, cls: 0.05, inpMs: null });
+    expect(parseCrux({ error: {} })).toBeNull();
+    expect(fieldRating("lcp", 3100)).toBe("mid");
+  });
+
   test("catalogue numbers: sale, sold out, gaps", () => {
     const { catalog, soldOutItems } = analyseCatalog(PRODUCTS, "https://shop.example");
     expect(catalog).toMatchObject({ count: 2, onSale: 1, avgDiscountPct: 50, soldOut: 1, thinDescriptions: 1, missingAlt: 1, newIn30d: 1, untyped: 1 });
@@ -60,7 +70,7 @@ describe("audit", () => {
     const audit = finalizeAudit({
       domain: "shop.example", readOn: "2026-12-18", currency: "₹", shopify: true, tracking: home.tracking, catalog: analyseCatalog(PRODUCTS, "https://shop.example").catalog,
       bestSellers: [], bestSellersFrom: null, soldOutItems: [], offers: analyseOffers(""), policies: { returnPage: false, returnDays: [], deliveryDays: [], contradiction: null },
-      seo: { ...home.seo, sitemap: null }, speed: null, social: [], keywords: [{ seed: "saree", suggestions: ["saree myntra", "saree online"] }],
+      seo: { ...home.seo, sitemap: null }, speed: null, social: [], keywords: [{ seed: "saree", suggestions: ["saree myntra", "saree online"] }], reviews: { app: null, ratingValue: null, reviewCount: null, checkedUrl: "https://shop.example/products/a" }, offerChecks: analyseOfferChecks("", { returnPage: false, returnDays: [], deliveryDays: [], contradiction: null }), field: { lcpMs: 5200, cls: 0.02, inpMs: 150 },
     });
     expect(audit.scores.speed).toBeNull();
     expect(audit.scores.overall).toBeGreaterThan(0);
@@ -68,6 +78,9 @@ describe("audit", () => {
     expect(audit.fixes.some((fix) => fix.title.includes("Google Ads"))).toBe(true);
     expect(audit.fixes[0]?.effort).toBe("Easy");
     expect(findMarketplaces([])).toEqual([]);
+    expect(audit.fixes.some((fix) => fix.title.includes("star ratings"))).toBe(true);
+    expect(audit.fixes.some((fix) => fix.title.includes("main image"))).toBe(true);
+    expect(audit.fixes.some((fix) => fix.title.startsWith("Show free shipping"))).toBe(true);
   });
 
   test("a stored snapshot is made safe", () => {
@@ -82,7 +95,7 @@ describe("audit", () => {
     const audit = finalizeAudit({
       domain: "shop.example", readOn: "2026-12-18", currency: "₹", shopify: true, tracking: home.tracking, catalog: analyseCatalog(PRODUCTS, "https://shop.example").catalog,
       bestSellers: [], bestSellersFrom: null, soldOutItems: [], offers: analyseOffers(""), policies: { returnPage: false, returnDays: [], deliveryDays: [], contradiction: null },
-      seo: { ...home.seo, sitemap: null }, speed: null, social: [], keywords: [],
+      seo: { ...home.seo, sitemap: null }, speed: null, social: [], keywords: [], reviews: { app: null, ratingValue: null, reviewCount: null, checkedUrl: null }, offerChecks: [], field: null,
     });
     const sender = { name: "Kuldeep", email: "k@example.com", role: "" };
     const bare = buildFromAudit({ companyName: "Shop", audit, settings: {}, sender, brand: undefined, photos: [], pagesRead: 2 });
