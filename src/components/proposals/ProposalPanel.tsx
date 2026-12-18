@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { RiFileTextLine } from "@remixicon/react";
+import { RiFileTextLine, RiRestartLine } from "@remixicon/react";
 import * as Button from "@/components/alignui/button";
 import { Frame, FrameHeader, FramePanel } from "@/components/analytics/kit/Frame";
 import { FormError } from "@/components/calls/fields";
@@ -48,6 +48,22 @@ export default function ProposalPanel({ companyId, proposal }: { companyId: stri
     }
   }
 
+  /** Rebuild a draft from a fresh read of their site: script only, no AI. Keeps their logo, colour and photos. */
+  async function reset() {
+    if (!window.confirm("Reset this proposal? It is rebuilt from a fresh read of their website and your Proposal content settings (no AI). Everything typed in the editor is replaced; their logo, colour and photos are kept.")) return;
+    setBusy(true);
+    setError("");
+    try {
+      const response = await fetch(`/api/leads/companies/${companyId}/proposal/build`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ keepLook: true }) });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error ?? "Could not reset the proposal");
+      router.push(`/companies/${companyId}/proposal?note=built`);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not reset the proposal");
+      setBusy(false);
+    }
+  }
+
   const link = proposal ? `${typeof window === "undefined" ? "" : window.location.origin}/for/${proposal.slug}` : "";
 
   return (
@@ -57,7 +73,12 @@ export default function ProposalPanel({ companyId, proposal }: { companyId: stri
         description="A private page for this company: what you saw, what you would do, and one way to reply."
         actions={
           proposal
-            ? <Button.Root variant="primary" mode="filled" size="small" asChild><Link href={`/companies/${companyId}/proposal`}><Button.Icon as={RiFileTextLine} />{proposal.status === "published" ? "Edit" : "Continue"}</Link></Button.Root>
+            ? (
+              <div className="flex items-center gap-2">
+                {proposal.status === "draft" && <Button.Root variant="neutral" mode="stroke" size="small" disabled={busy} onClick={() => void reset()}><Button.Icon as={RiRestartLine} />{busy ? "Resetting…" : "Reset"}</Button.Root>}
+                <Button.Root variant="primary" mode="filled" size="small" asChild><Link href={`/companies/${companyId}/proposal`}><Button.Icon as={RiFileTextLine} />{proposal.status === "published" ? "Edit" : "Continue"}</Link></Button.Root>
+              </div>
+            )
             : <Button.Root variant="primary" mode="filled" size="small" disabled={busy} onClick={() => void create()}><Button.Icon as={RiFileTextLine} />{reading ? "Reading their website…" : busy ? "Starting…" : "Create proposal"}</Button.Root>
         }
       />
