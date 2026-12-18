@@ -33,7 +33,7 @@ export type ProposalSection = {
 };
 
 /** How the company's own page looks: its logo and main colour, read from its site. Both optional. */
-export type ProposalBrand = { logoUrl: string | null; color: string | null };
+export type ProposalBrand = { logoUrl: string | null; color: string | null; /** The logo is white or light: show it on a dark background. */ logoDark?: boolean };
 
 export type ProposalContent = {
   kicker: string;
@@ -270,7 +270,7 @@ export function parseProposalContent(raw: unknown): ParsedContent {
     sections.push({ id, title, body, items, ...(layout ? { layout } : {}), ...(note ? { note } : {}), ...(aside ? { aside } : {}) });
   }
   const brandInput = input.brand && typeof input.brand === "object" ? (input.brand as Record<string, unknown>) : null;
-  const brand: ProposalBrand | undefined = brandInput ? { logoUrl: safeLogoUrl(brandInput.logoUrl), color: normalizeHex(brandInput.color) } : undefined;
+  const brand: ProposalBrand | undefined = brandInput ? { logoUrl: safeLogoUrl(brandInput.logoUrl), color: normalizeHex(brandInput.color), ...(brandInput.logoDark === true ? { logoDark: true } : {}) } : undefined;
   const photos = Array.isArray(input.photos) ? input.photos.map(safePhotoUrl).filter((url): url is string => !!url).slice(0, MAX_PHOTOS) : [];
   const audit = cleanAudit(input.audit);
   const extrasInput = input.extras && typeof input.extras === "object" ? (input.extras as Record<string, unknown>) : {};

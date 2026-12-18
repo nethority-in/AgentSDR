@@ -42,7 +42,7 @@ function ProductCard({ audit, product, index }: { audit: SiteAudit; product: Aud
 }
 
 /** The store check: the script's findings as blocks. Everything here is read from their public site, never an AI's guess. */
-export function StoreCheck({ audit, companyName, logo, hide, preview }: { audit: SiteAudit; companyName: string; logo: string | null; hide: string[]; preview?: boolean }) {
+export function StoreCheck({ audit, companyName, logo, logoDark, hide, preview }: { audit: SiteAudit; companyName: string; logo: string | null; logoDark?: boolean; hide: string[]; preview?: boolean }) {
   const show = (key: string) => !hide.includes(key);
   const { scores } = audit;
   const bars: Array<[string, number | null]> = [["Tracking", scores.tracking], ["Mobile speed", scores.speed], ["Search basics", scores.seo], ["Offers", scores.offers], ["Trust", scores.trust]];
@@ -109,7 +109,7 @@ export function StoreCheck({ audit, companyName, logo, hide, preview }: { audit:
                 <div className="pp-meta pp-tilt" data-reveal data-from="left">
                   <header>
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    {logo ? <img src={logo} alt="" referrerPolicy="no-referrer" /> : <span className="pp-dot" />}
+                    {logo ? <img className={logoDark ? "dark" : undefined} src={logo} alt="" referrerPolicy="no-referrer" /> : <span className="pp-dot" />}
                     <div><b>{companyName}</b><small>Sponsored</small></div>
                   </header>
                   <p>{hero.title}. Now {money(audit, hero.price)}.</p>

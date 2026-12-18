@@ -1,6 +1,7 @@
 import "server-only";
 import { analyseCatalog, analyseHome, analyseOfferChecks, analyseOffers, analysePolicies, analyseReviews, finalizeAudit, liteProducts, parseCrux, type FieldSpeed, type AuditProduct, type SiteAudit } from "./audit";
 import { fetchPublicText, readSite } from "./research.server";
+import { isLightLogo } from "./logo.server";
 import { getPagespeedKey } from "./settings.server";
 import type { ProposalBrand } from "./contract";
 import type { SiteFacts } from "./research";
@@ -122,5 +123,6 @@ export async function runStoreAudit(domain: string, companyName: string): Promis
     social: home.social,
     keywords: facts.searchSuggestions,
   });
-  return { audit, brand: facts.brand, photos: facts.photos, pagesRead: facts.pages.map((page) => page.url), unreadable, readOk: true, facts };
+  const brand: ProposalBrand = { ...facts.brand, ...((await isLightLogo(facts.brand.logoUrl)) ? { logoDark: true } : {}) };
+  return { audit, brand, photos: facts.photos, pagesRead: facts.pages.map((page) => page.url), unreadable, readOk: true, facts };
 }

@@ -10,9 +10,9 @@ const PAGE_TEXT_CHARS = 5_000;
 /**
  * GET a public page: refuses private and internal addresses at every hop of a
  * redirect (the same check the Tables HTTP column uses), bounds the time and
- * the size, and only reads text. Null when it cannot be read.
+ * the size. Null when it cannot be read. `accept` is the content types allowed.
  */
-export async function fetchPublicText(start: string): Promise<{ url: string; body: string; contentType: string } | null> {
+export async function fetchPublicBytes(start: string, accept: RegExp, maxBytes = MAX_BYTES): Promise<{ url: string; body: Buffer; contentType: string } | null> {
   let url: URL;
   try {
     url = new URL(start);
@@ -36,23 +36,28 @@ export async function fetchPublicText(start: string): Promise<{ url: string; bod
       }
       if (!response.ok || !response.body) return null;
       const contentType = response.headers.get("content-type") ?? "";
-      if (!/text\/|json|xml/i.test(contentType)) return null;
+      if (!accept.test(contentType)) return null;
       const reader = response.body.getReader();
       const chunks: Uint8Array[] = [];
       let total = 0;
-      while (total < MAX_BYTES) {
+      while (total < maxBytes) {
         const { done, value } = await reader.read();
         if (done) break;
         chunks.push(value);
         total += value.byteLength;
       }
       await reader.cancel().catch(() => undefined);
-      return { url: url.toString(), body: new TextDecoder().decode(Buffer.concat(chunks)), contentType };
+      return { url: url.toString(), body: Buffer.concat(chunks), contentType };
     } catch {
       return null;
     }
   }
   return null;
+}
+
+export async function fetchPublicText(start: string): Promise<{ url: string; body: string; contentType: string } | null> {
+  const page = await fetchPublicBytes(start, /text\/|json|xml/i);
+  return page ? { url: page.url, body: new TextDecoder().decode(page.body), contentType: page.contentType } : null;
 }
 
 /**

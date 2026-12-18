@@ -369,6 +369,9 @@ export const STORE_CSS = `
 .m3d .pp-foot-links a{font-size:11.5px;padding:4px 11px}
 .m3d .pp-foot-line{font-size:11px;margin-bottom:12px}
 .m3d .pp-ticker span{font-size:12px}
+/* a white or light logo sits on a dark chip so it stays visible */
+.m3d .pp-brand.dark img,.m3d .pp-logo-top.dark img,.m3d .pp-foot-bar img.dark,.pp-meta header img.dark{background:#14151c}
+.m3d .pp-logo-top.dark img{box-shadow:0 0 0 1px rgba(255,255,255,.12),0 24px 50px -24px var(--accent)}
 @media (max-width:900px){.pp-blocks,.pp-track,.pp-fixes,.pp-calc,.pp-calc-out{grid-template-columns:1fr}.pp-score{grid-template-columns:1fr;justify-items:center}.pp-mocks{grid-template-columns:1fr}.pp-bars{width:100%}}
 @media print{.pp-calc,.pp-accept,.pp-extras{display:none}}
 `;

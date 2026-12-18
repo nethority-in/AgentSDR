@@ -142,6 +142,7 @@ export default function ProposalView({ proposal }: { proposal: PublicProposal })
   const reply = sender.email ? mailto(proposal) : null;
   const accent = normalizeHex(content.brand?.color) ?? DEFAULT_ACCENT;
   const logo = content.brand?.logoUrl ?? null;
+  const logoCls = content.brand?.logoDark ? " dark" : "";
   const vars = {
     "--accent": accent,
     "--accent-ink": readableOn(accent),
@@ -160,7 +161,7 @@ export default function ProposalView({ proposal }: { proposal: PublicProposal })
       <div className="pp-top no-print">
         <div className="pp-progress" aria-hidden="true" />
         <div className="pp-wrap">
-          <div className="pp-brand">
+          <div className={`pp-brand${logoCls}`}>
             {logo && (
               // The company's own logo, from its own site: not proxied, and never sent a referrer.
               // eslint-disable-next-line @next/next/no-img-element
@@ -187,7 +188,7 @@ export default function ProposalView({ proposal }: { proposal: PublicProposal })
                 <div className="pp-orb" />
               </div>
             </div>
-            <div className="pp-logo-top" data-reveal data-from="zoom">
+            <div className={`pp-logo-top${logoCls}`} data-reveal data-from="zoom">
               {logo ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img src={logo} alt={proposal.companyName} referrerPolicy="no-referrer" />
@@ -226,7 +227,7 @@ export default function ProposalView({ proposal }: { proposal: PublicProposal })
           </section>
         </div>
 
-        {content.audit && <StoreCheck audit={content.audit} companyName={proposal.companyName} logo={logo} hide={content.hide ?? []} preview={proposal.preview} />}
+        {content.audit && <StoreCheck audit={content.audit} companyName={proposal.companyName} logo={logo} logoDark={content.brand?.logoDark} hide={content.hide ?? []} preview={proposal.preview} />}
 
         {content.sections.map((section, index) => (
           <section key={section.id} id={section.id} className="pp-sec">
@@ -293,7 +294,7 @@ export default function ProposalView({ proposal }: { proposal: PublicProposal })
             <div className="pp-foot-bar">
               {logo && (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img src={logo} alt={proposal.companyName} referrerPolicy="no-referrer" />
+                <img className={logoCls.trim()} src={logo} alt={proposal.companyName} referrerPolicy="no-referrer" />
               )}
               <nav className="pp-foot-links" aria-label="Sections">
                 {content.sections.filter((section) => section.title.trim()).slice(0, 8).map((section) => <a key={section.id} href={`#${section.id}`}>{plain(section.title).split(",")[0]}</a>)}
