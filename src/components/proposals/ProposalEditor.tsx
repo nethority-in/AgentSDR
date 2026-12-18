@@ -1,13 +1,13 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { RiAddLine, RiDeleteBinLine, RiEyeLine, RiFileCopyLine, RiSparklingLine } from "@remixicon/react";
+import { RiAddLine, RiDeleteBinLine, RiEyeLine, RiFileCopyLine, RiRestartLine, RiSparklingLine } from "@remixicon/react";
 import * as Button from "@/components/alignui/button";
 import * as Textarea from "@/components/alignui/textarea";
 import { Frame, FrameHeader, FramePanel } from "@/components/analytics/kit/Frame";
 import { FormError, TextField } from "@/components/calls/fields";
 import { PageContainer, PageHeader } from "@/components/page/PageHeader";
-import { findPlaceholders, LIMITS, newSectionId, SECTION_LAYOUTS, type ProposalContent, type ProposalSender, type ProposalStatus } from "@/lib/proposals/contract";
+import { BLOCK_KEYS, findPlaceholders, LIMITS, newSectionId, SECTION_LAYOUTS, type ProposalContent, type ProposalSender, type ProposalStatus } from "@/lib/proposals/contract";
 
 type Initial = { slug: string; status: ProposalStatus; content: ProposalContent; sender: ProposalSender; viewCount: number; lastViewedAt: string | null };
 
@@ -29,7 +29,7 @@ export default function ProposalEditor({ company, organizationName, initial, sta
   const [dirty, setDirty] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(startNote?.kind === "error" ? `We could not draft this from their website: ${startNote.message}. The template is below to fill in by hand${initial.content.brand?.logoUrl || initial.content.brand?.color ? ", with their logo and colour" : ""}.` : "");
-  const [notice, setNotice] = useState(startNote?.kind === "drafted" ? "Drafted from their website, with their logo and colour. Check every claim against their site, then fill each [[placeholder]]." : "");
+  const [notice, setNotice] = useState(startNote?.kind === "drafted" ? "Built from their website by the script (no AI), with their store check, logo and colour. Check every claim against their site, then fill each [[placeholder]]." : "");
 
   const placeholders = useMemo(() => findPlaceholders(content), [content]);
   const url = typeof window === "undefined" ? `/for/${slug}` : `${window.location.origin}/for/${slug}`;
@@ -69,8 +69,29 @@ export default function ProposalEditor({ company, organizationName, initial, sta
     }
   }
 
+  /** Rebuild the draft from a fresh read of their site: script only, no AI. Keeps their logo, colour and photos. */
+  async function resetFromScript() {
+    if (!window.confirm("Reset this proposal? It is rebuilt from a fresh read of their website and your Proposal content settings (no AI). Everything you typed in the editor is replaced; their logo, colour and photos are kept.")) return;
+    setBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      const response = await fetch(`/api/leads/companies/${company.id}/proposal/build`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ keepLook: true }) });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error ?? "Could not reset");
+      setContent(data.content);
+      setPhotoText((data.content.photos ?? []).join("\n"));
+      setDirty(false);
+      setNotice(`Reset from ${(data.pagesRead as string[]).length} page${(data.pagesRead as string[]).length === 1 ? "" : "s"} of their site, no AI used. Check each claim, then fill each [[placeholder]].`);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not reset");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function draftFromWebsite() {
-    if (!window.confirm("Read their website and write a new draft? This replaces what is in the editor now.")) return;
+    if (!window.confirm("Ask the AI to rewrite this draft? It uses the store check, your Proposal content and Knowledge as facts and only improves the wording. This costs AI credit and replaces the text in the editor now.")) return;
     setBusy(true);
     setError("");
     setNotice("");
@@ -128,6 +149,7 @@ export default function ProposalEditor({ company, organizationName, initial, sta
           description={placeholders.length ? `${placeholders.length} placeholder${placeholders.length === 1 ? "" : "s"} like ${placeholders[0]} still to fill in. It cannot be published until they are gone.` : "Nothing left to fill in. Check each claim against what you actually saw."}
           actions={
             <>
+              {status === "draft" && <Button.Root variant="neutral" mode="stroke" size="small" disabled={busy} onClick={() => void resetFromScript()}><Button.Icon as={RiRestartLine} />Reset</Button.Root>}
               {status === "draft" && <Button.Root variant="neutral" mode="stroke" size="small" disabled={busy} onClick={() => void draftFromWebsite()}><Button.Icon as={RiSparklingLine} />{busy ? "Working…" : "Draft from their website"}</Button.Root>}
               <Button.Root variant="neutral" mode="stroke" size="small" disabled={busy} onClick={() => void openPreview()}><Button.Icon as={RiEyeLine} />Preview</Button.Root>
               <Button.Root variant="neutral" mode="stroke" size="small" disabled={busy || !dirty} onClick={() => void save()}>Save</Button.Root>
@@ -181,6 +203,20 @@ export default function ProposalEditor({ company, organizationName, initial, sta
                 </div>
               </FramePanel>
             </Frame>
+
+            {content.audit && (
+              <Frame className="mt-6">
+                <FrameHeader title="Store check blocks" description={`Read by the script on ${content.audit.readOn}. Untick a block to hide it from the page.`} />
+                <FramePanel className="grid grid-cols-1 gap-2 p-4 sm:grid-cols-2">
+                  {BLOCK_KEYS.map(([key, label]) => (
+                    <label key={key} className="flex items-center gap-2 text-paragraph-sm text-text-strong-950">
+                      <input type="checkbox" checked={!(content.hide ?? []).includes(key)} onChange={(event) => edit({ hide: event.target.checked ? (content.hide ?? []).filter((k) => k !== key) : [...(content.hide ?? []), key] })} />
+                      {label}
+                    </label>
+                  ))}
+                </FramePanel>
+              </Frame>
+            )}
 
             <Frame className="mt-6">
               <FrameHeader title="Top of the page" description="What they read first." />
@@ -255,6 +291,9 @@ export default function ProposalEditor({ company, organizationName, initial, sta
                 <Area label="Text" value={content.ctaBody} onChange={(ctaBody) => edit({ ctaBody })} />
                 <TextField label="Button" value={content.ctaLabel} onChange={(ctaLabel) => edit({ ctaLabel })} />
                 <Area label="Footer" value={content.footer} onChange={(footer) => edit({ footer })} rows={2} />
+                <TextField label="Book a call link (https, optional)" value={content.extras?.bookUrl ?? ""} onChange={(bookUrl) => edit({ extras: { ...content.extras, bookUrl: bookUrl.trim() || undefined } })} />
+                <TextField label="Intro video link (https, optional)" value={content.extras?.videoUrl ?? ""} onChange={(videoUrl) => edit({ extras: { ...content.extras, videoUrl: videoUrl.trim() || undefined } })} />
+                <TextField label="WhatsApp number with country code (optional)" value={content.extras?.whatsapp ?? ""} onChange={(whatsapp) => edit({ extras: { ...content.extras, whatsapp: whatsapp.trim() || undefined } })} />
               </FramePanel>
             </Frame>
 

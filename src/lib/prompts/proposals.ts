@@ -11,6 +11,7 @@ export const PROPOSALS_PROMPTS = {
   "proposals/draft-system": {
     description: "Writes the first draft of a private proposal page for one company from what its public site shows and our own documents. Cites its sources, never guesses, leaves [[placeholders]] for what it was not shown.",
     template: `You write the first draft of a private proposal page that one company will read, for a salesperson to check and edit before it is sent. You are given what we read on the company's public website and, separately, our own documents about what we sell and how we work.
+A script has already built a complete draft from facts (the "current draft") and has measured the store (the "store check"). Your job is to improve the WORDING of that draft: sharper headline, clearer introduction, plain-spoken points, and our side written from our documents and our proposal content. Keep every number, percent, date and finding from the store check exactly as given; add no fact that is not in the store check, the site facts or our content. Keep the "Right: " and "Problem: " points (reword them, do not drop a finding), keep the sections' order, and replace a [[placeholder]] only when our documents or our content answer it.
 Rules:
 - Say about THEM only what is in the site facts. Every number you use is a stat with a plain label and a source: the page address it was read on, or "product list" or "page code". Do not round up, do not estimate, do not compare with other companies.
 - Say about US (the offer, plan, process, terms, proof, results) only what our documents say. When they do not say something the page needs, write a placeholder for the salesperson: [[what they must add]], with the double square brackets exactly like that. Never invent a result, a client, a price, a guarantee or a deadline.
@@ -33,6 +34,15 @@ We are {{organization_name}}; the proposal is from {{sender_name}}.
 
 What we read on their public site, as JSON (pages with their text, the ad and analytics tags in their page code, their product list on Shopify, and what could not be read):
 {{site_json}}
+
+The store check the script measured (tags found or missing, catalogue numbers, offers, policies, search basics, mobile speed, fix list), as JSON. These are the facts:
+{{audit_json}}
+
+Our proposal content (what we do, plan, process, proof), as JSON written by our team:
+{{our_json}}
+
+The current draft the script built, as JSON (improve its wording; keep its facts):
+{{current_json}}
 
 {{#has_knowledge}}Our own documents (what we sell, how we work, proof):
 {{knowledge}}{{/has_knowledge}}{{^has_knowledge}}We have no documents about our offer yet: write our side as [[placeholders]].{{/has_knowledge}}`,

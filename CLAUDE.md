@@ -140,6 +140,23 @@ the page) and Google's own search suggestions for the brand and its two-word pro
 (`searchSuggestions`, the only keyword facts the draft may use; Search Console and GA4 need the
 owner's login and are not used).
 
+**Proposals are built by a script, not the AI** (`audit.ts` pure + tested, `audit.server.ts`, `build.ts`,
+`build.server.ts`, `calendar.ts`, `settings.ts`; `scripts/add-proposal-settings.ts`). "Create proposal" and the
+editor's **Reset** call `POST …/proposal/build`: `runStoreAudit` reads the public site (tags in the page code,
+Shopify product list: best sellers, sold out, prices, discounts, thin descriptions, alt text; offers and policy
+windows by regex; search basics, sitemap, Google PageSpeed mobile score when it answers, social links, Google's
+suggestions, marketplaces), scores it (`scoreAudit`, five 0–100 bars, unmeasured = null) and lists fixes
+(`fixList`); `buildFromAudit` writes the whole draft from those facts plus **Settings → Proposal content**
+(`proposal_settings`, our side: plan, 30 days, needs, results, FAQ, links), leaving a `[[placeholder]]` for
+anything unwritten. No AI call, no AI cost. The snapshot is `content.audit` (`cleanAudit` bounds it) and the page
+shows it as store-check blocks (`StoreCheck.tsx`: score, tracking map, best sellers, ad mock-ups made from their
+own photo, fix list, dates, marketplaces, a what-if calculator); the rep can switch blocks off (`content.hide`).
+"Draft from their website" is the only AI step: it is given the audit, our settings and the current draft as
+facts and only rewrites wording. Tag "not found" means not in the page code (Shopify can load pixels another
+way), and the text says so. A published page shows **Accept** (`POST /api/for/<slug>/accept`, public in
+`proxy.ts`, name typed, records `accepted_at/_name`, emails the sender); the sender is also emailed the first
+time the page is opened.
+
 ## Outreach merge fields
 
 Lead columns beyond Email / First Name / Last Name / Name / Company are not

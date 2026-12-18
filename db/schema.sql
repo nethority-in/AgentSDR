@@ -7298,6 +7298,8 @@ CREATE TABLE IF NOT EXISTS public.company_proposals (
     view_count integer DEFAULT 0 NOT NULL,
     last_viewed_at timestamp with time zone,
     published_at timestamp with time zone,
+    accepted_at timestamp with time zone,
+    accepted_name text,
     created_by uuid,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL
@@ -7306,6 +7308,16 @@ CREATE TABLE IF NOT EXISTS public.company_proposals (
 CREATE UNIQUE INDEX IF NOT EXISTS company_proposals_slug_uq ON public.company_proposals USING btree (slug);
 CREATE UNIQUE INDEX IF NOT EXISTS company_proposals_org_company_uq ON public.company_proposals USING btree (organization_id, company_id);
 CREATE INDEX IF NOT EXISTS company_proposals_organization_idx ON public.company_proposals USING btree (organization_id);
+
+--
+-- Name: proposal_settings; Type: TABLE; Schema: public; Owner: -  (scripts/add-proposal-settings.ts)
+--
+
+CREATE TABLE IF NOT EXISTS public.proposal_settings (
+    organization_id uuid PRIMARY KEY REFERENCES public.organizations(id),
+    content jsonb NOT NULL DEFAULT '{}'::jsonb,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL
+);
 
 --
 -- Name: phone_call_campaigns; Type: TABLE; Schema: public; Owner: -  (scripts/add-phone-call-campaigns.ts)

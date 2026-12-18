@@ -3,7 +3,9 @@ import { normalizeHex, readableOn, type ProposalSection } from "@/lib/proposals/
 import type { PublicProposal } from "@/lib/proposals/proposals.server";
 import { ProposalActions } from "./ProposalActions";
 import { ProposalMotion } from "./ProposalMotion";
-import { MOTION_CSS, PROPOSAL_CSS } from "./proposalStyles";
+import { ProposalAccept } from "./ProposalAccept";
+import { StoreCheck } from "./StoreCheck";
+import { MOTION_CSS, PROPOSAL_CSS, STORE_CSS } from "./proposalStyles";
 
 const DEFAULT_ACCENT = "#2f5bea";
 
@@ -152,7 +154,7 @@ export default function ProposalView({ proposal }: { proposal: PublicProposal })
 
   return (
     <div id="pp-top" className="pp m3d" style={vars}>
-      <style dangerouslySetInnerHTML={{ __html: PROPOSAL_CSS + MOTION_CSS }} />
+      <style dangerouslySetInnerHTML={{ __html: PROPOSAL_CSS + MOTION_CSS + STORE_CSS }} />
       <ProposalMotion />
 
       <div className="pp-top no-print">
@@ -167,6 +169,7 @@ export default function ProposalView({ proposal }: { proposal: PublicProposal })
             {!logo && <span>{proposal.companyName}</span>}
           </div>
           <nav className="pp-nav" aria-label="Sections">
+            {content.audit && <a href="#store-check">Store check</a>}
             {content.sections.map((section, index) => section.title.trim() && <a key={section.id} href={`#${section.id}`}>{plain(section.title).split(",")[0]}</a>).slice(0, 8)}
           </nav>
           {reply && <a href={reply} className="pp-btn accent">{content.ctaLabel}</a>}
@@ -223,6 +226,8 @@ export default function ProposalView({ proposal }: { proposal: PublicProposal })
           </section>
         </div>
 
+        {content.audit && <StoreCheck audit={content.audit} companyName={proposal.companyName} logo={logo} hide={content.hide ?? []} preview={proposal.preview} />}
+
         {content.sections.map((section, index) => (
           <section key={section.id} id={section.id} className="pp-sec">
             <div className="pp-wrap">
@@ -257,6 +262,12 @@ export default function ProposalView({ proposal }: { proposal: PublicProposal })
                 <h2 className="pp-h2"><Highlight text={content.ctaTitle} /></h2>
                 <p className="pp-body">{content.ctaBody}</p>
                 <div className="pp-actions no-print">{reply && <a href={reply} className="pp-btn accent">{content.ctaLabel}</a>}</div>
+                <div className="pp-extras no-print">
+                  {content.extras?.bookUrl && <a href={content.extras.bookUrl} className="pp-btn ghost" target="_blank" rel="noopener noreferrer">Book a call</a>}
+                  {content.extras?.whatsapp && <a href={`https://wa.me/${content.extras.whatsapp}`} className="pp-btn ghost" target="_blank" rel="noopener noreferrer">WhatsApp us</a>}
+                  {content.extras?.videoUrl && <a href={content.extras.videoUrl} className="pp-btn ghost" target="_blank" rel="noopener noreferrer">Watch a short intro</a>}
+                  {!(content.hide ?? []).includes("accept") && <ProposalAccept slug={proposal.slug} accepted={proposal.acceptedName} disabled={proposal.preview} />}
+                </div>
                 {(sender.name || sender.email) && (
                   <div className="pp-who">
                     <span className="pp-avatar" aria-hidden="true">{initials}</span>

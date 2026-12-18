@@ -2,6 +2,7 @@ import { pgTable, uuid, text, jsonb, integer, timestamp, uniqueIndex, index } fr
 import { organizations } from "@/lib/auth/schema";
 import { companies } from "@/lib/leads/schema";
 import type { ProposalContent, ProposalStatus } from "./contract";
+import type { ProposalSettingsContent } from "./settings";
 
 /**
  * One personalized proposal page per company (scripts/add-company-proposals.ts).
@@ -27,6 +28,8 @@ export const companyProposals = pgTable(
     viewCount: integer("view_count").notNull().default(0),
     lastViewedAt: timestamp("last_viewed_at", { withTimezone: true }),
     publishedAt: timestamp("published_at", { withTimezone: true }),
+    acceptedAt: timestamp("accepted_at", { withTimezone: true }),
+    acceptedName: text("accepted_name"),
     createdBy: uuid("created_by"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
@@ -37,3 +40,12 @@ export const companyProposals = pgTable(
     index("company_proposals_organization_idx").on(t.organizationId),
   ],
 );
+
+/** Our side of every proposal, written once per organization (Settings → Proposal content). */
+export const proposalSettings = pgTable("proposal_settings", {
+  organizationId: uuid("organization_id")
+    .primaryKey()
+    .references(() => organizations.id),
+  content: jsonb("content").$type<ProposalSettingsContent>().notNull().default({}),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});

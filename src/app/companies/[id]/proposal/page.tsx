@@ -14,7 +14,7 @@ export default async function CompanyProposalPage({ params, searchParams }: { pa
   const { note } = await searchParams;
   const raw = Array.isArray(note) ? note[0] : note;
   // Set by "Create proposal" after it read their website: "drafted", or "error:<why>".
-  const startNote = raw === "drafted" ? { kind: "drafted" as const } : raw?.startsWith("error:") ? { kind: "error" as const, message: raw.slice(6, 300) } : null;
+  const startNote = (raw === "built" || raw === "drafted") ? { kind: "drafted" as const } : raw?.startsWith("error:") ? { kind: "error" as const, message: raw.slice(6, 300) } : null;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const loaded = await runInOrganization(ctx.organizationId, async () => {
     const company = await getCompany(id);

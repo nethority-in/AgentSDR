@@ -4,6 +4,8 @@
  * the checks that run before anything is saved or published.
  */
 
+import { cleanAudit, type SiteAudit } from "./audit";
+
 export const PROPOSAL_STATUSES = ["draft", "published"] as const;
 export type ProposalStatus = (typeof PROPOSAL_STATUSES)[number];
 
@@ -46,7 +48,28 @@ export type ProposalContent = {
   brand?: ProposalBrand;
   /** Their own product photos for the top of the page (https addresses). */
   photos?: string[];
+  /** The store check the script read (audit.ts): scores, tracking, best sellers, fixes. Shown as blocks on the page. */
+  audit?: SiteAudit;
+  /** Extra buttons: a calendar link, an intro video, a WhatsApp number. */
+  extras?: ProposalExtras;
+  /** Blocks of the store check the rep switched off (keys in BLOCK_KEYS). */
+  hide?: string[];
 };
+
+export type ProposalExtras = { bookUrl?: string; videoUrl?: string; whatsapp?: string };
+
+/** The blocks that can be switched off on a page. */
+export const BLOCK_KEYS = [
+  ["score", "Store check score"],
+  ["tracking", "Tracking map"],
+  ["bestsellers", "Best sellers and sold out"],
+  ["ads", "How your ads could look"],
+  ["fixes", "Fix first list"],
+  ["calendar", "Dates to plan around"],
+  ["marketplaces", "Marketplace searches"],
+  ["calculator", "Your numbers calculator"],
+  ["accept", "Accept button"],
+] as const;
 
 export type ProposalSender = { name: string; email: string; role: string };
 
@@ -246,7 +269,14 @@ export function parseProposalContent(raw: unknown): ParsedContent {
   const brandInput = input.brand && typeof input.brand === "object" ? (input.brand as Record<string, unknown>) : null;
   const brand: ProposalBrand | undefined = brandInput ? { logoUrl: safeLogoUrl(brandInput.logoUrl), color: normalizeHex(brandInput.color) } : undefined;
   const photos = Array.isArray(input.photos) ? input.photos.map(safePhotoUrl).filter((url): url is string => !!url).slice(0, MAX_PHOTOS) : [];
-  return { ok: true, content: { ...(brand ? { brand } : {}), ...(photos.length ? { photos } : {}), kicker: kicker!, headline: headline!, intro: intro!, stats, sections, ctaTitle: ctaTitle!, ctaBody: ctaBody!, ctaLabel: ctaLabel!, footer: footer! } };
+  const audit = cleanAudit(input.audit);
+  const extrasInput = input.extras && typeof input.extras === "object" ? (input.extras as Record<string, unknown>) : {};
+  const bookUrl = safePhotoUrl(extrasInput.bookUrl);
+  const videoUrl = safePhotoUrl(extrasInput.videoUrl);
+  const whatsapp = typeof extrasInput.whatsapp === "string" ? extrasInput.whatsapp.replace(/\D/g, "").slice(0, 20) : "";
+  const extras: ProposalExtras = { ...(bookUrl ? { bookUrl } : {}), ...(videoUrl ? { videoUrl } : {}), ...(whatsapp.length >= 8 ? { whatsapp } : {}) };
+  const hide = Array.isArray(input.hide) ? input.hide.filter((key): key is string => BLOCK_KEYS.some(([known]) => known === key)) : [];
+  return { ok: true, content: { ...(brand ? { brand } : {}), ...(audit ? { audit } : {}), ...(Object.keys(extras).length ? { extras } : {}), ...(hide.length ? { hide } : {}), ...(photos.length ? { photos } : {}), kicker: kicker!, headline: headline!, intro: intro!, stats, sections, ctaTitle: ctaTitle!, ctaBody: ctaBody!, ctaLabel: ctaLabel!, footer: footer! } };
 }
 
 /** Why a proposal cannot go live yet, or null when it can. */

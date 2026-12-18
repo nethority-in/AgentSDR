@@ -6,6 +6,7 @@ import { organizations } from "@/lib/auth/schema";
 import { companies } from "@/lib/leads/schema";
 import { publicAppUrl } from "@/lib/http/publicAppUrl";
 import { currentOrganizationId, inOrg, runInOrganization } from "@/lib/tenancy/scope";
+import { sendAuthEmail } from "@/lib/auth/email";
 import { companyProposals } from "./schema";
 import {
   defaultProposalContent,
@@ -39,6 +40,10 @@ async function syncProposalLink(companyId: string, link: string | null) {
     })
     .where(and(inOrg(companies), eq(companies.id, companyId)));
 }
+
+const escapeHtml = (text: string) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+const notify = (to: string, subject: string, text: string) =>
+  sendAuthEmail({ to, subject, text, html: `<p>${escapeHtml(text).replace(/\n\n/g, "</p><p>").replace(/\n/g, "<br>")}</p>` }).catch(() => undefined);
 
 export const proposalUrl = (slug: string): string | null => {
   const origin = publicAppUrl();
@@ -125,6 +130,9 @@ export type PublicProposal = {
   companyName: string;
   companyDomain: string;
   organizationName: string;
+  acceptedName: string | null;
+  /** The owner's preview: nothing on the page is sent. */
+  preview?: boolean;
 };
 
 /**
@@ -150,10 +158,16 @@ export async function loadPublicProposal(rawSlug: unknown, countView: boolean): 
       .limit(1);
     if (!row) return null;
     if (countView) {
-      await db
+      const [counted] = await db
         .update(companyProposals)
         .set({ viewCount: sql`${companyProposals.viewCount} + 1`, lastViewedAt: new Date() })
-        .where(and(inOrg(companyProposals), eq(companyProposals.id, found.id)));
+        .where(and(inOrg(companyProposals), eq(companyProposals.id, found.id)))
+        .returning({ viewCount: companyProposals.viewCount });
+      // The first time they open it, tell the person who sent it (never blocks the page).
+      if (counted?.viewCount === 1 && row.proposal.senderEmail) {
+        const name = row.company.name || row.company.domain;
+        void notify(row.proposal.senderEmail, `${name} just opened your proposal`, `${name} opened the proposal page for the first time.\n\n${proposalUrl(row.proposal.slug) ?? ""}\n\nA good moment to follow up.`);
+      }
     }
     const [org] = await db.select({ name: organizations.name }).from(organizations).where(eq(organizations.id, found.organizationId)).limit(1);
     return {
@@ -163,6 +177,39 @@ export async function loadPublicProposal(rawSlug: unknown, countView: boolean): 
       companyName: row.company.name || row.company.domain,
       companyDomain: row.company.domain,
       organizationName: org?.name ?? "",
+      acceptedName: row.proposal.acceptedName,
     };
+  });
+}
+
+export type AcceptResult = { ok: true } | { ok: false; status: 400 | 404; error: string };
+
+/**
+ * "Accept this proposal" from the public page: the typed name is recorded once and the
+ * sender is emailed. The slug finds the organization like a view does; only a published
+ * page can be accepted. It records interest, it is not a contract.
+ */
+export async function acceptProposal(rawSlug: unknown, rawName: unknown): Promise<AcceptResult> {
+  if (!isProposalSlug(rawSlug)) return { ok: false, status: 404, error: "Not found" };
+  const name = typeof rawName === "string" ? rawName.trim().slice(0, 100) : "";
+  if (name.length < 2) return { ok: false, status: 400, error: "Type your name to accept" };
+  const [found] = await db
+    .select({ organizationId: companyProposals.organizationId, id: companyProposals.id })
+    .from(companyProposals)
+    .where(and(eq(companyProposals.slug, rawSlug), eq(companyProposals.status, "published")))
+    .limit(1);
+  if (!found) return { ok: false, status: 404, error: "Not found" };
+  return runInOrganization(found.organizationId, async () => {
+    const [row] = await db
+      .update(companyProposals)
+      .set({ acceptedAt: new Date(), acceptedName: name, updatedAt: new Date() })
+      .where(and(inOrg(companyProposals), eq(companyProposals.id, found.id), sql`${companyProposals.acceptedAt} IS NULL`))
+      .returning();
+    if (row?.senderEmail) {
+      const [company] = await db.select().from(companies).where(and(inOrg(companies), eq(companies.id, row.companyId))).limit(1);
+      const who = company?.name || company?.domain || "A company";
+      void notify(row.senderEmail, `${who} accepted your proposal`, `${name} at ${who} pressed "Accept" on the proposal page.\n\n${proposalUrl(row.slug) ?? ""}\n\nReply to them now.`);
+    }
+    return { ok: true } as const;
   });
 }

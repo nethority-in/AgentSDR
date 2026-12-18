@@ -25,17 +25,17 @@ export default function ProposalPanel({ companyId, proposal }: { companyId: stri
       const response = await fetch(`/api/leads/companies/${companyId}/proposal`, { method: "POST" });
       const body = await response.json();
       if (!response.ok) throw new Error(body.error ?? "Could not start the proposal");
-      // Read their website straight away: the first draft, their logo and their colour.
-      // If that fails the template is still there to fill in by hand; the editor says why.
-      // Only a proposal that was just created is drafted; an existing one is opened as saved.
+      // Build it straight away with the script (no AI): their site's facts, store check, logo and colour,
+      // and our proposal content from Settings. If that fails the template is still there to fill in by hand.
+      // Only a proposal that was just created is built; an existing one is opened as saved.
       if (response.status !== 201) {
         router.push(`/companies/${companyId}/proposal`);
         return;
       }
       setReading(true);
-      let note = "drafted";
+      let note = "built";
       try {
-        const drafted = await fetch(`/api/leads/companies/${companyId}/proposal/draft`, { method: "POST" });
+        const drafted = await fetch(`/api/leads/companies/${companyId}/proposal/build`, { method: "POST" });
         const data = await drafted.json().catch(() => ({}));
         if (!drafted.ok) note = `error:${data.error ?? "Could not read their website"}`;
       } catch {
@@ -64,7 +64,7 @@ export default function ProposalPanel({ companyId, proposal }: { companyId: stri
       <FramePanel className="p-4">
         {error && <FormError className="mb-3">{error}</FormError>}
         {!proposal ? (
-          <p className="text-paragraph-sm text-text-sub-600">No proposal yet. Creating one reads their website and drafts it, with their logo and colour. You check it, fill in what is missing, then publish.</p>
+          <p className="text-paragraph-sm text-text-sub-600">No proposal yet. Creating one reads their website with a script (no AI cost): their store check, logo and colour, plus your own text from Settings → Proposal content. You check it, fill in what is missing, then publish. The AI only runs if you press “Draft from their website” in the editor.</p>
         ) : (
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="min-w-0">

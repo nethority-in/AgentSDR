@@ -37,6 +37,8 @@ const PUBLIC = [
   // slug in the address is its credential, and only published ones open
   // (src/lib/proposals/).
   "/for/",
+  // "Accept" on a published proposal page (the slug in the address is the credential).
+  "/api/for/",
   "/api/webhooks/connection-accepted",
   "/api/webhooks/message-received",
   "/api/webhooks/unipile-account",

@@ -91,6 +91,7 @@ export const SETTINGS_NAV: { label: string; items: SettingsNavItem[] }[] = [
     items: [
       { href: "/settings/instructions", label: "Instructions", icon: RiQuillPenLine },
       { href: "/settings/knowledge", label: "Knowledge", icon: RiBookOpenLine },
+      { href: "/settings/proposal-content", label: "Proposal content", icon: RiQuillPenLine },
       { href: "/settings/ai", label: "AI provider", icon: RiCpuLine },
     ],
   },

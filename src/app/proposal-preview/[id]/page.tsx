@@ -37,6 +37,8 @@ export default async function ProposalPreviewPage({ params }: { params: Promise<
           companyName: company.name || company.domain,
           companyDomain: company.domain,
           organizationName: ctx.organizationName,
+          acceptedName: proposal.acceptedName,
+          preview: true,
         }}
       />
     </>

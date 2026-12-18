@@ -84,14 +84,25 @@ export async function googleSuggestions(seed: string, country: string | null): P
  * "we did not see" instead of guessing.
  */
 export async function researchSite(domain: string, companyName = ""): Promise<SiteFacts> {
+  return (await readSite(domain, companyName)).facts;
+}
+
+/** What `readSite` also keeps for the store check: the raw home page, the product list and each page's full text. */
+export type SiteReading = { facts: SiteFacts; homeHtml: string | null; productsRaw: unknown; origin: string; policyTexts: Array<{ url: string; text: string }> };
+
+export async function readSite(domain: string, companyName = ""): Promise<SiteReading> {
   const unreadable: string[] = [];
   const origin = `https://${domain}`;
   const home = await fetchPublicText(`${origin}/`);
   const facts: SiteFacts = { domain, readOn: new Date().toISOString().slice(0, 10), pages: [], brand: { logoUrl: null, color: null }, trackers: null, products: null, photos: [], searchSuggestions: [], unreadable };
+  const reading: SiteReading = { facts, homeHtml: null, productsRaw: null, origin, policyTexts: [] };
   if (!home) {
     unreadable.push(`The home page of ${domain} could not be opened`);
-    return facts;
+    return reading;
   }
+  reading.homeHtml = home.body;
+  reading.origin = new URL(home.url).origin;
+  reading.policyTexts.push({ url: home.url, text: htmlToText(home.body, 20_000) });
   const base = new URL(home.url);
   facts.trackers = findTrackers(home.body);
   facts.brand = findBrand(home.body, base);
@@ -101,7 +112,10 @@ export async function researchSite(domain: string, companyName = ""): Promise<Si
   const pages = await Promise.all(links.map((link) => fetchPublicText(link)));
   pages.forEach((page, index) => {
     if (!page) unreadable.push(`${links[index]} could not be opened`);
-    else facts.pages.push({ url: page.url, title: pageTitle(page.body), description: metaDescription(page.body), text: htmlToText(page.body, PAGE_TEXT_CHARS) });
+    else {
+      facts.pages.push({ url: page.url, title: pageTitle(page.body), description: metaDescription(page.body), text: htmlToText(page.body, PAGE_TEXT_CHARS) });
+      reading.policyTexts.push({ url: page.url, text: htmlToText(page.body, 20_000) });
+    }
   });
 
   if (facts.trackers.shopify) {
@@ -109,6 +123,7 @@ export async function researchSite(domain: string, companyName = ""): Promise<Si
     if (list) {
       try {
         const parsed = JSON.parse(list.body) as unknown;
+        reading.productsRaw = parsed;
         facts.products = productStats(parsed);
         facts.photos = productPhotos(parsed);
       } catch {
@@ -125,5 +140,5 @@ export async function researchSite(domain: string, companyName = ""): Promise<Si
   facts.searchSuggestions = results.filter((entry) => entry.suggestions.length);
   if (!facts.searchSuggestions.length) unreadable.push("Google's search suggestions could not be read");
   unreadable.push("Ad accounts, spend, conversions and margins are not public, so none are shown");
-  return facts;
+  return reading;
 }
