@@ -113,6 +113,15 @@ export async function setProposalStatus(companyId: string, status: "draft" | "pu
   return { ok: true, proposal: row };
 }
 
+/** Removes an unpublished proposal so the company is back to "Create proposal". A published one is never deleted. */
+export async function deleteDraftProposal(companyId: string): Promise<{ ok: true } | { ok: false; status: 404 | 409; error: string }> {
+  const current = await getProposalForCompany(companyId);
+  if (!current) return { ok: false, status: 404, error: "Proposal not found" };
+  if (current.status === "published") return { ok: false, status: 409, error: "Unpublish the proposal first: a published page is not removed" };
+  await db.delete(companyProposals).where(and(inOrg(companyProposals), eq(companyProposals.id, current.id)));
+  return { ok: true };
+}
+
 export async function replaceSlug(companyId: string): Promise<ProposalRow | null> {
   const [row] = await db
     .update(companyProposals)

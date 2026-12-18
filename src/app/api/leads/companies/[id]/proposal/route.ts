@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { authContextErrorResponse, withOrgContext } from "@/lib/auth/context";
 import { parseProposalContent, type ProposalSender } from "@/lib/proposals/contract";
-import { ensureProposalForCompany, getProposalForCompany, replaceSlug, saveProposal, setProposalStatus, type ProposalRow } from "@/lib/proposals/proposals.server";
+import { deleteDraftProposal, ensureProposalForCompany, getProposalForCompany, replaceSlug, saveProposal, setProposalStatus, type ProposalRow } from "@/lib/proposals/proposals.server";
 
 export const dynamic = "force-dynamic";
 
@@ -94,5 +94,15 @@ export async function PATCH(req: NextRequest, { params }: Params) {
     }
     const row = await getProposalForCompany(id);
     return row ? NextResponse.json({ proposal: view(row) }) : notFound();
+  });
+}
+
+/** Remove the company's unpublished proposal, so it can be created again from scratch. */
+export async function DELETE(req: NextRequest, { params }: Params) {
+  const { id } = await params;
+  if (!isId(id)) return notFound();
+  return run(req, async () => {
+    const result = await deleteDraftProposal(id);
+    return result.ok ? NextResponse.json({ ok: true }) : NextResponse.json({ error: result.error }, { status: result.status });
   });
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { RiAddLine, RiDeleteBinLine, RiEyeLine, RiFileCopyLine, RiRestartLine, RiSparklingLine } from "@remixicon/react";
+import { RiAddLine, RiDeleteBinLine, RiEyeLine, RiFileCopyLine, RiSparklingLine } from "@remixicon/react";
 import * as Button from "@/components/alignui/button";
 import * as Textarea from "@/components/alignui/textarea";
 import { Frame, FrameHeader, FramePanel } from "@/components/analytics/kit/Frame";
@@ -69,27 +69,6 @@ export default function ProposalEditor({ company, organizationName, initial, sta
     }
   }
 
-  /** Rebuild the draft from a fresh read of their site: script only, no AI. Keeps their logo, colour and photos. */
-  async function resetFromScript() {
-    if (!window.confirm("Reset this proposal? It is rebuilt from a fresh read of their website and your Proposal content settings (no AI). Everything you typed in the editor is replaced; their logo, colour and photos are kept.")) return;
-    setBusy(true);
-    setError("");
-    setNotice("");
-    try {
-      const response = await fetch(`/api/leads/companies/${company.id}/proposal/build`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ keepLook: true }) });
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.error ?? "Could not reset");
-      setContent(data.content);
-      setPhotoText((data.content.photos ?? []).join("\n"));
-      setDirty(false);
-      setNotice(`Reset from ${(data.pagesRead as string[]).length} page${(data.pagesRead as string[]).length === 1 ? "" : "s"} of their site, no AI used. Check each claim, then fill each [[placeholder]].`);
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Could not reset");
-    } finally {
-      setBusy(false);
-    }
-  }
-
   async function draftFromWebsite() {
     if (!window.confirm("Ask the AI to rewrite this draft? It uses the store check, your Proposal content and Knowledge as facts and only improves the wording. This costs AI credit and replaces the text in the editor now.")) return;
     setBusy(true);
@@ -149,7 +128,6 @@ export default function ProposalEditor({ company, organizationName, initial, sta
           description={placeholders.length ? `${placeholders.length} placeholder${placeholders.length === 1 ? "" : "s"} like ${placeholders[0]} still to fill in. It cannot be published until they are gone.` : "Nothing left to fill in. Check each claim against what you actually saw."}
           actions={
             <>
-              {status === "draft" && <Button.Root variant="neutral" mode="stroke" size="small" disabled={busy} onClick={() => void resetFromScript()}><Button.Icon as={RiRestartLine} />Reset</Button.Root>}
               {status === "draft" && <Button.Root variant="neutral" mode="stroke" size="small" disabled={busy} onClick={() => void draftFromWebsite()}><Button.Icon as={RiSparklingLine} />{busy ? "Working…" : "Draft from their website"}</Button.Root>}
               <Button.Root variant="neutral" mode="stroke" size="small" disabled={busy} onClick={() => void openPreview()}><Button.Icon as={RiEyeLine} />Preview</Button.Root>
               <Button.Root variant="neutral" mode="stroke" size="small" disabled={busy || !dirty} onClick={() => void save()}>Save</Button.Root>

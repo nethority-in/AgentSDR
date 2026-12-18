@@ -48,18 +48,19 @@ export default function ProposalPanel({ companyId, proposal }: { companyId: stri
     }
   }
 
-  /** Rebuild a draft from a fresh read of their site: script only, no AI. Keeps their logo, colour and photos. */
+  /** Reset: remove the unpublished proposal so the company is back to "Create proposal" (which builds it again from scratch). */
   async function reset() {
-    if (!window.confirm("Reset this proposal? It is rebuilt from a fresh read of their website and your Proposal content settings (no AI). Everything typed in the editor is replaced; their logo, colour and photos are kept.")) return;
+    if (!window.confirm("Reset this proposal? The draft and everything typed in it is deleted, and you can press Create proposal to build a fresh one from their website.")) return;
     setBusy(true);
     setError("");
     try {
-      const response = await fetch(`/api/leads/companies/${companyId}/proposal/build`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ keepLook: true }) });
+      const response = await fetch(`/api/leads/companies/${companyId}/proposal`, { method: "DELETE" });
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data.error ?? "Could not reset the proposal");
-      router.push(`/companies/${companyId}/proposal?note=built`);
+      router.refresh();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not reset the proposal");
+    } finally {
       setBusy(false);
     }
   }
