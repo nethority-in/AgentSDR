@@ -35,16 +35,12 @@ export function seenPoints(audit: SiteAudit): string[] {
 
 function statsFrom(audit: SiteAudit): ProposalStat[] {
   const stats: ProposalStat[] = [];
-  const source = `Read on ${audit.readOn}`;
   if (audit.catalog) {
     stats.push({ value: String(audit.catalog.count), label: "products on the public list", source: `${audit.domain}/products.json, ${audit.readOn}` });
     stats.push({ value: money(audit, audit.catalog.priceMedian), label: "median product price", source: "Product list" });
     if (audit.catalog.onSale) stats.push({ value: String(audit.catalog.onSale), label: audit.catalog.avgDiscountPct !== null ? `products on sale, ${audit.catalog.avgDiscountPct}% off on average` : "products on sale", source: "Product list" });
     if (audit.catalog.soldOut) stats.push({ value: String(audit.catalog.soldOut), label: "products sold out", source: "Product list" });
   }
-  if (audit.scores.overall !== null) stats.push({ value: `${audit.scores.overall}/100`, label: "store check score", source });
-  const tagsFound = audit.tracking.filter((t) => ["meta", "ga4", "ads", "gtm"].includes(t.key) && t.found).length;
-  stats.push({ value: `${tagsFound} of 4`, label: "ad and analytics tags found", source: `${audit.domain} page code, ${audit.readOn}` });
   return stats.slice(0, 6);
 }
 
@@ -63,10 +59,11 @@ export function buildFromAudit(input: {
   brand: ProposalBrand | undefined;
   photos: string[];
   pagesRead: number;
+  organizationName?: string;
   today?: Date;
 }): ProposalContent {
   const { companyName, audit, settings, sender } = input;
-  const base = defaultProposalContent(companyName, sender, input.today);
+  const base = defaultProposalContent(companyName, sender, input.today, input.organizationName);
   const problems = seenPoints(audit).filter((p) => p.startsWith("Problem")).length;
   const intro = [
     `We read the public side of ${audit.domain} on ${audit.readOn}: ${plural(input.pagesRead, "page")}${audit.catalog ? ` and the product list (${plural(audit.catalog.count, "product")})` : ""}, the tags in the page code and Google's search suggestions.`,

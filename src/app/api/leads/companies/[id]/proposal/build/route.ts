@@ -13,7 +13,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   const body = (await req.clone().json().catch(() => ({}))) as { keepLook?: unknown };
   try {
     return await withOrgContext(req, async (ctx) => {
-      const result = await buildProposalWithScript(id, { userId: ctx.userId, sender: { name: ctx.userName, email: ctx.userEmail, role: "" } }, { keepLook: body.keepLook === true });
+      const result = await buildProposalWithScript(id, { userId: ctx.userId, organizationName: ctx.organizationName, sender: { name: ctx.userName, email: ctx.userEmail, role: "" } }, { keepLook: body.keepLook === true });
       if (!result.ok) return NextResponse.json({ error: result.error }, { status: result.status });
       return NextResponse.json({ content: result.proposal.content, pagesRead: result.pagesRead, unreadable: result.unreadable });
     });

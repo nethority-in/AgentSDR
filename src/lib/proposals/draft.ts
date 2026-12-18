@@ -48,7 +48,7 @@ export function proposalDraftJsonSchema(): Record<string, unknown> {
  * fresh section ids, and the same size checks an edit goes through. Throws on a
  * malformed answer so the call is retried.
  */
-export function proposalFromDraftOutput(output: string, companyName: string, sender: ProposalSender, today: Date = new Date()): ParsedContent {
+export function proposalFromDraftOutput(output: string, companyName: string, sender: ProposalSender, today: Date = new Date(), organizationName = ""): ParsedContent {
   let raw: unknown;
   try {
     raw = JSON.parse(output);
@@ -57,7 +57,7 @@ export function proposalFromDraftOutput(output: string, companyName: string, sen
   }
   if (!raw || typeof raw !== "object") return { ok: false, error: "The draft was empty" };
   const input = raw as Record<string, unknown>;
-  const base = defaultProposalContent(companyName, sender, today);
+  const base = defaultProposalContent(companyName, sender, today, organizationName);
   const sections = Array.isArray(input.sections)
     ? input.sections.map((section) => ({ ...((section ?? {}) as Record<string, unknown>), id: newSectionId() }))
     : input.sections;

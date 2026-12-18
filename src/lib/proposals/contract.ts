@@ -139,10 +139,10 @@ export function newSectionId(): string {
  * marked `[[…]]`: the page cannot be published until none is left, so a
  * half-written proposal never reaches a prospect.
  */
-export function defaultProposalContent(companyName: string, sender: ProposalSender, today: Date = new Date()): ProposalContent {
+export function defaultProposalContent(companyName: string, sender: ProposalSender, today: Date = new Date(), organizationName = ""): ProposalContent {
   const date = today.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
   return {
-    kicker: `A proposal for ${companyName} · ${date}`,
+    kicker: `A proposal for ${companyName}${organizationName ? ` created by ${organizationName}` : ""} · ${date}`,
     headline: `[[One sentence: what ${companyName} gets, and how it is measured]]`,
     intro: `[[Two or three sentences: what we looked at (public sources only, say which) and what we did not see.]]`,
     stats: [

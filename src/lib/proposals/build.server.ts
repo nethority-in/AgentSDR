@@ -17,7 +17,7 @@ export type BuildResult = { ok: true; proposal: ProposalRow; pagesRead: string[]
  * a draft; a published page is never overwritten. Their logo, colour and photos
  * are kept if a person already set them.
  */
-export async function buildProposalWithScript(companyId: string, who: { userId: string; sender: ProposalSender }, options: { keepLook: boolean }): Promise<BuildResult> {
+export async function buildProposalWithScript(companyId: string, who: { userId: string; organizationName: string; sender: ProposalSender }, options: { keepLook: boolean }): Promise<BuildResult> {
   const [company] = await db.select().from(companies).where(and(inOrg(companies), eq(companies.id, companyId))).limit(1);
   if (!company) return { ok: false, status: 404, error: "Company not found" };
   const existing = (await getProposalForCompany(companyId)) ?? (await ensureProposalForCompany(companyId, who.userId, who.sender));
@@ -38,6 +38,7 @@ export async function buildProposalWithScript(companyId: string, who: { userId: 
     brand: keptBrand ?? result.brand,
     photos: keptPhotos ?? result.photos,
     pagesRead: result.pagesRead.length,
+    organizationName: who.organizationName,
   });
   const saved = await saveProposal(companyId, { content, sender: { ...sender, role: sender.role || "" } });
   if (!saved) return { ok: false, status: 404, error: "Company not found" };

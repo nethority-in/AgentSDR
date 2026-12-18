@@ -282,7 +282,7 @@ html:has(.pp.m3d){scroll-behavior:smooth}
 
 /** The store check blocks, the calculator and the accept box (light theme, same variables as MOTION_CSS). */
 export const STORE_CSS = `
-.pp-blocks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px;margin-top:40px;align-items:start}
+.pp-blocks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px;margin-top:40px;align-items:stretch}
 .pp-block{min-width:0;background:var(--glass,#fff);border:1px solid var(--line);border-radius:20px;padding:24px;box-shadow:var(--shadow,0 14px 34px -22px rgba(20,21,28,.35))}
 .pp-block.wide{grid-column:1/-1}
 .pp-block h3{margin:0;font-size:13px;letter-spacing:.1em;text-transform:uppercase;color:var(--accent-deep)}

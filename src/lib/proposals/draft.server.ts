@@ -88,12 +88,12 @@ export async function draftProposalFromWebsite(
       schemaName: "company_proposal_draft",
       schemaDescription: tool.text,
       accept: (output) => {
-        const parsed = proposalFromDraftOutput(output, name, sender);
+        const parsed = proposalFromDraftOutput(output, name, sender, new Date(), who.organizationName);
         if (!parsed.ok) throw new Error(parsed.error);
       },
       trace: { name: "company-proposal-draft", prompts: [system, userTemplate, tool], metadata: { companyId } },
     });
-    const parsed = proposalFromDraftOutput(completion.text, name, sender);
+    const parsed = proposalFromDraftOutput(completion.text, name, sender, new Date(), who.organizationName);
     if (parsed.ok) content = parsed.content;
   } catch (error) {
     await saveProposal(companyId, { content: { ...existing.content, ...kept, brand, ...(photos.length ? { photos } : {}) } });
