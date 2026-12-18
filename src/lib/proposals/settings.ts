@@ -30,6 +30,8 @@ export type ProposalSettingsContent = {
   videoUrl?: string;
   /** WhatsApp number, digits with the country code. */
   whatsapp?: string;
+  /** Encrypted Google PageSpeed API key; never sent to the browser (settings.server.ts). */
+  pagespeedKeyEnc?: string;
 };
 
 export const SETTINGS_LIMITS = { lines: 20, line: 600, text: 1200 } as const;

@@ -1,6 +1,7 @@
 import "server-only";
 import { analyseCatalog, analyseHome, analyseOffers, analysePolicies, finalizeAudit, liteProducts, type AuditProduct, type SiteAudit } from "./audit";
 import { fetchPublicText, readSite } from "./research.server";
+import { getPagespeedKey } from "./settings.server";
 import type { ProposalBrand } from "./contract";
 import type { SiteFacts } from "./research";
 
@@ -9,12 +10,13 @@ export type AuditResult = { audit: SiteAudit; brand: ProposalBrand; photos: stri
 const PSI_TIMEOUT_MS = 45_000;
 
 /** Google's own mobile speed test (PageSpeed Insights, public). Null when it is busy or refuses. */
-async function mobileSpeed(origin: string): Promise<SiteAudit["speed"]> {
+async function mobileSpeed(origin: string, key: string | null): Promise<SiteAudit["speed"]> {
   try {
     const url = new URL("https://www.googleapis.com/pagespeedonline/v5/runPagespeed");
     url.searchParams.set("url", `${origin}/`);
     url.searchParams.set("strategy", "mobile");
     url.searchParams.set("category", "performance");
+    if (key) url.searchParams.set("key", key);
     const response = await fetch(url, { signal: AbortSignal.timeout(PSI_TIMEOUT_MS) });
     if (!response.ok) return null;
     const data = (await response.json()) as { lighthouseResult?: { categories?: { performance?: { score?: number } }; audits?: Record<string, { displayValue?: string }> } };
@@ -68,12 +70,12 @@ export async function runStoreAudit(domain: string, companyName: string): Promis
   const catalog = analyseCatalog(reading.productsRaw, reading.origin);
   const defaultOrder = reading.productsRaw ? liteProducts(reading.productsRaw, reading.origin, 8) : [];
   const [speed, sitemap, best] = await Promise.all([
-    mobileSpeed(reading.origin),
+    getPagespeedKey().catch(() => null).then((key) => mobileSpeed(reading.origin, key)),
     fetchPublicText(`${reading.origin}/sitemap.xml`),
     home.shopify ? bestSellers(reading.origin, defaultOrder) : Promise.resolve({ list: [] as AuditProduct[], from: null }),
   ]);
   const unreadable = [...facts.unreadable];
-  if (!speed) unreadable.push("Google's mobile speed test was not available, so no speed score is shown");
+  if (!speed) unreadable.push("Google's mobile speed test was not available (add a PageSpeed API key in Settings → Proposal content), so no speed score is shown");
   const text = reading.policyTexts.map((page) => page.text).join("\n");
   const audit = finalizeAudit({
     domain,

@@ -1,13 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
 import { authContextErrorResponse, requirePermission, withOrgContext } from "@/lib/auth/context";
-import { getProposalSettings, saveProposalSettings } from "@/lib/proposals/settings.server";
+import { getProposalSettings, hasPagespeedKey, saveProposalSettings } from "@/lib/proposals/settings.server";
 
 export const dynamic = "force-dynamic";
 
 /** Our side of every proposal (Settings → Proposal content). Anyone in the organization reads; owners and admins save. */
 export async function GET(req: NextRequest) {
   try {
-    return await withOrgContext(req, async () => NextResponse.json({ settings: await getProposalSettings() }));
+    return await withOrgContext(req, async () => NextResponse.json({ settings: await getProposalSettings(), pagespeedKeySet: await hasPagespeedKey() }));
   } catch (error) {
     const auth = authContextErrorResponse(error);
     if (auth) return auth;
@@ -21,7 +21,8 @@ export async function PUT(req: NextRequest) {
   try {
     return await withOrgContext(req, async (ctx) => {
       requirePermission(ctx, { integrations: ["manage"] });
-      return NextResponse.json({ settings: await saveProposalSettings(body) });
+      const settings = await saveProposalSettings(body);
+      return NextResponse.json({ settings, pagespeedKeySet: await hasPagespeedKey() });
     });
   } catch (error) {
     const auth = authContextErrorResponse(error);

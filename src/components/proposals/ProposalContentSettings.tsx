@@ -30,11 +30,14 @@ export default function ProposalContentSettings({ canEdit }: { canEdit: boolean 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [saved, setSaved] = useState(false);
+  const [keySet, setKeySet] = useState(false);
+  const [key, setKey] = useState("");
+  const [clearKey, setClearKey] = useState(false);
 
   useEffect(() => {
     void fetch("/api/proposals/settings", { cache: "no-store" })
       .then((response) => response.json())
-      .then((data) => setForm(toForm(data.settings ?? {})))
+      .then((data) => { setForm(toForm(data.settings ?? {})); setKeySet(data.pagespeedKeySet === true); })
       .catch(() => setError("Could not load the settings"));
   }, []);
 
@@ -46,12 +49,15 @@ export default function ProposalContentSettings({ canEdit }: { canEdit: boolean 
     setBusy(true);
     setError("");
     try {
-      const body: Record<string, unknown> = { ...form };
+      const body: Record<string, unknown> = { ...form, pagespeedKey: key, clearPagespeedKey: clearKey };
       for (const key of LIST) body[key] = form[key].split("\n").map((line) => line.trim()).filter(Boolean);
       const response = await fetch("/api/proposals/settings", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error ?? "Could not save");
       setForm(toForm(data.settings));
+      setKeySet(data.pagespeedKeySet === true);
+      setKey("");
+      setClearKey(false);
       setSaved(true);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not save");
@@ -77,6 +83,11 @@ export default function ProposalContentSettings({ canEdit }: { canEdit: boolean 
       <TextField label="Book a call link (https)" value={form.bookUrl} onChange={(bookUrl) => set({ bookUrl })} />
       <TextField label="Intro video link (https)" value={form.videoUrl} onChange={(videoUrl) => set({ videoUrl })} />
       <TextField label="WhatsApp number with country code" value={form.whatsapp} onChange={(whatsapp) => set({ whatsapp })} />
+      <div>
+        <label className="mb-1.5 block text-label-sm text-text-strong-950">Google PageSpeed API key (for the mobile speed score)</label>
+        <input type="password" autoComplete="off" value={key} disabled={!canEdit} placeholder={keySet && !clearKey ? "A key is saved. Type a new one to replace it." : "Paste the key"} onChange={(event) => { setKey(event.target.value); setSaved(false); }} className="h-9 w-full rounded-lg border border-stroke-soft-200 bg-bg-white-0 px-3 text-paragraph-sm" />
+        <p className="mt-1 text-paragraph-xs text-text-sub-600">Stored encrypted and never shown again. Without it Google's shared daily limit is often used up and the speed score shows "not measured".{keySet && <> <button type="button" className="underline" onClick={() => { setClearKey(true); setKeySet(false); setSaved(false); }}>Remove the saved key</button></>}</p>
+      </div>
       <div className="flex items-center gap-3">
         <Button.Root variant="primary" mode="filled" size="small" disabled={busy || !canEdit} onClick={() => void save()}>{busy ? "Saving…" : "Save"}</Button.Root>
         {!canEdit && <span className="text-paragraph-xs text-text-sub-600">Only owners and admins can change this.</span>}
