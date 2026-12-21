@@ -97,7 +97,7 @@ export default function ProposalEditor({ company, organizationName, initial, sta
     const tab = window.open("about:blank", "_blank");
     if (dirty && !(await send({ content, sender }, "Saved"))) { tab?.close(); return; }
     setDirty(false);
-    if (tab) tab.location.href = `/proposal-preview/${company.id}`;
+    if (tab) tab.location.href = `/for/${slug}?preview=1`;
   };
   const [linkCopied, setLinkCopied] = useState(false);
   const copyPreviewLink = async () => {

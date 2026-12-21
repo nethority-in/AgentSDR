@@ -4,7 +4,7 @@
  * cover stays a `[[placeholder]]`, so nothing is published half-written.
  */
 import { defaultProposalContent, newSectionId, type ProposalBrand, type ProposalContent, type ProposalSection, type ProposalSender, type ProposalStat } from "./contract";
-import type { SiteAudit } from "./audit";
+import { fixList, type SiteAudit } from "./audit";
 import { splitParts, type ProposalSettingsContent } from "./settings";
 
 const money = (audit: SiteAudit, n: number) => `${audit.currency}${Math.round(n).toLocaleString("en-IN")}`;
@@ -64,7 +64,8 @@ export function buildFromAudit(input: {
 }): ProposalContent {
   const { companyName, audit, settings, sender } = input;
   const base = defaultProposalContent(companyName, sender, input.today, input.organizationName);
-  const problems = seenPoints(audit).filter((p) => p.startsWith("Problem")).length;
+  // The count is the fix list the page shows, so the headline and the page always agree.
+  const problems = fixList(audit).length;
   const intro = [
     `We read the public side of ${audit.domain} on ${audit.readOn}: ${plural(input.pagesRead, "page")}${audit.catalog ? ` and the product list (${plural(audit.catalog.count, "product")})` : ""}, the tags in the page code and Google's search suggestions.`,
     "We have not seen your ad accounts, spend, sales or margins, so nothing here is about those.",
