@@ -7334,6 +7334,7 @@ CREATE TABLE IF NOT EXISTS public.phone_call_campaigns (
     gap_minutes integer DEFAULT 5 NOT NULL,
     max_attempts integer DEFAULT 2 NOT NULL,
     retry_after_minutes integer DEFAULT 180 NOT NULL,
+    voice_id text,
     created_by uuid REFERENCES public.users(id) ON DELETE SET NULL,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL

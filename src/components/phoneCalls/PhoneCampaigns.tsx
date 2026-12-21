@@ -8,6 +8,7 @@ import * as Textarea from "@/components/alignui/textarea";
 import { Frame, FrameHeader, FramePanel } from "@/components/analytics/kit/Frame";
 import { Callout, Field } from "@/components/settings/SettingsKit";
 import NumbersImport from "./NumbersImport";
+import VoicePicker from "./VoicePicker";
 import { CAMPAIGN_LEAD_STATUS_LABELS } from "@/lib/phoneCalls/campaignRules";
 import type { PhoneCampaignLeadStatus, PhoneCampaignStatus } from "@/lib/phoneCalls/schema";
 
@@ -61,6 +62,7 @@ function NewCampaign({ onCreated, onCancel }: { onCreated: (id: string, note: st
   const [gap, setGap] = useState("5");
   const [attempts, setAttempts] = useState("2");
   const [retryHours, setRetryHours] = useState("3");
+  const [voiceId, setVoiceId] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -72,7 +74,7 @@ function NewCampaign({ onCreated, onCancel }: { onCreated: (id: string, note: st
         method: "POST",
         body: JSON.stringify({
           name, leads, hoursStart, hoursEnd, weekdays,
-          gapMinutes: Number(gap), maxAttempts: Number(attempts), retryAfterMinutes: Math.round(Number(retryHours) * 60),
+          gapMinutes: Number(gap), maxAttempts: Number(attempts), retryAfterMinutes: Math.round(Number(retryHours) * 60), voiceId: voiceId || null,
         }),
       });
       onCreated(data.campaign.id, importNote(data.imported));
@@ -105,6 +107,9 @@ function NewCampaign({ onCreated, onCancel }: { onCreated: (id: string, note: st
               </Field>
             </div>
             <p className="-mt-2 text-paragraph-xs text-text-sub-600">In your organization&apos;s time zone.</p>
+            <Field label="Voice" description="The voice the AI speaks with on this campaign's calls. Press Play to hear a sample.">
+              <VoicePicker value={voiceId} onChange={setVoiceId} />
+            </Field>
             <div className="flex flex-wrap gap-2">
               {DAYS.map((label, index) => {
                 const day = index + 1;

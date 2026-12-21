@@ -155,7 +155,7 @@ async function placeNextCall(): Promise<{ placed: boolean; failed: number }> {
     const lead = await claimNextLead(campaign.id);
     if (!lead) continue;
     try {
-      const call = await placePhoneCall({ to: lead.phone, contactName: lead.name, createdBy: null, campaign: { id: campaign.id, leadId: lead.id } });
+      const call = await placePhoneCall({ to: lead.phone, contactName: lead.name, createdBy: null, campaign: { id: campaign.id, leadId: lead.id, voiceId: campaign.voiceId } });
       await db.update(phoneCallCampaignLeads).set({ lastCallId: call.id, updatedAt: new Date() }).where(and(inOrg(phoneCallCampaignLeads), eq(phoneCallCampaignLeads.id, lead.id)));
       return { placed: true, failed: 0 };
     } catch (error) {

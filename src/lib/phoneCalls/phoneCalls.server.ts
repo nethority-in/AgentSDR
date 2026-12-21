@@ -49,7 +49,7 @@ export async function listElevenLabsPhoneNumbers(): Promise<ElevenLabsPhoneNumbe
     }));
 }
 
-export type ElevenLabsVoice = { id: string; name: string; gender: string; accent: string; description: string };
+export type ElevenLabsVoice = { id: string; name: string; gender: string; accent: string; description: string; previewUrl: string | null };
 
 /** The voices the connected ElevenLabs account can use (its own library), for the voice picker. */
 export async function listElevenLabsVoices(): Promise<ElevenLabsVoice[]> {
@@ -59,7 +59,7 @@ export async function listElevenLabsVoices(): Promise<ElevenLabsVoice[]> {
     .map((item) => {
       const labels = (item.labels ?? {}) as Record<string, unknown>;
       const text = (value: unknown) => (typeof value === "string" ? value : "");
-      return { id: String(item.voice_id), name: text(item.name), gender: text(labels.gender), accent: text(labels.accent), description: text(labels.description) || text(labels.descriptive) };
+      return { id: String(item.voice_id), name: text(item.name), gender: text(labels.gender), accent: text(labels.accent), description: text(labels.description) || text(labels.descriptive), previewUrl: /^https:\/\//.test(text(item.preview_url)) ? text(item.preview_url) : null };
     });
 }
 
@@ -73,7 +73,6 @@ export type PhoneCallSettingsInput = {
   agentName: string | null;
   openingLine: string | null;
   instructions: string | null;
-  voiceId?: string | null;
   transferNumber?: string | null;
   callbackDelayMinutes?: number;
   callbackMaxAttempts?: number;
@@ -105,15 +104,12 @@ export async function savePhoneCallSettings(input: PhoneCallSettingsInput): Prom
   };
   const callbackError = callbackSettingsError(callback);
   if (callbackError) throw new CallApiError(400, callbackError);
-  const voiceId = clean(input.voiceId ?? null, 80);
-  if (voiceId && !(await listElevenLabsVoices()).some((voice) => voice.id === voiceId)) throw new CallApiError(400, "That voice is not in your ElevenLabs account");
   const values = {
     phoneNumberId: input.phoneNumberId || null,
     phoneNumber,
     agentName: clean(input.agentName, 60),
     openingLine: clean(input.openingLine, 300),
     instructions: clean(input.instructions, 8000),
-    voiceId,
     transferNumber,
     callbackDelayMinutes: callback.delayMinutes,
     callbackMaxAttempts: callback.maxAttempts,
@@ -285,13 +281,13 @@ export async function buildPhonePrompt(
   };
 }
 
-export async function placePhoneCall(input: { to: string; contactName?: string | null; createdBy: string | null; campaign?: { id: string; leadId: string }; callback?: { id: string; summary: string | null } }): Promise<PhoneCallRow> {
+export async function placePhoneCall(input: { to: string; contactName?: string | null; createdBy: string | null; campaign?: { id: string; leadId: string; voiceId?: string | null }; callback?: { id: string; summary: string | null } }): Promise<PhoneCallRow> {
   const to = normalizePhone(input.to, await organizationPhoneCountry());
   if (!to) throw new CallApiError(400, "That is not a valid phone number. Include the country code, like +91 98765 43210");
   const settings = await getPhoneCallSettings();
   if (!settings?.phoneNumberId) throw new CallApiError(409, "Choose the number to call from in Settings → Phone calling first");
   const key = await credentials();
-  const voice = await phoneVoice(key, settings.voiceId);
+  const voice = await phoneVoice(key, input.campaign?.voiceId ?? settings.voiceId);
   const agentId = await ensurePhoneAgent(key, voice, settings.transferNumber);
   const contactName = input.contactName?.trim() || null;
   const { system, firstMessage } = await buildPhonePrompt(settings, { name: contactName }, input.callback ?? null);

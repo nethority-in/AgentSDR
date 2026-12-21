@@ -8,7 +8,7 @@ import { organizationPhoneCountry } from "@/lib/calls/phone.server";
 import { CallApiError } from "@/lib/calls/sessions";
 import { currentOrganizationId, inOrg } from "@/lib/tenancy/scope";
 import { MAX_LEADS_PER_PASTE, parseLeadLines } from "./campaignRules";
-import { getPhoneCallSettings } from "./phoneCalls.server";
+import { getPhoneCallSettings, listElevenLabsVoices } from "./phoneCalls.server";
 import {
   phoneCallCampaignLeads,
   phoneCallCampaigns,
@@ -33,6 +33,7 @@ export type CampaignInput = {
   gapMinutes?: number;
   maxAttempts?: number;
   retryAfterMinutes?: number;
+  voiceId?: string | null;
 };
 
 export type LeadImport = { added: number; duplicates: number; alreadyInCampaign: number; rejected: string[] };
@@ -64,9 +65,11 @@ export async function createPhoneCampaign(input: CampaignInput, createdBy: strin
   if (!Number.isInteger(gapMinutes) || gapMinutes < 0 || gapMinutes > 120) throw new CallApiError(400, "The gap between calls must be 0 to 120 minutes");
   if (!Number.isInteger(maxAttempts) || maxAttempts < 1 || maxAttempts > 5) throw new CallApiError(400, "Tries per number must be 1 to 5");
   if (!Number.isInteger(retryAfterMinutes) || retryAfterMinutes < 10 || retryAfterMinutes > 4320) throw new CallApiError(400, "Retry after must be 10 minutes to 3 days");
+  const voiceId = input.voiceId?.trim().slice(0, 80) || null;
+  if (voiceId && !(await listElevenLabsVoices()).some((voice) => voice.id === voiceId)) throw new CallApiError(400, "That voice is not in your ElevenLabs account");
   const [campaign] = await db
     .insert(phoneCallCampaigns)
-    .values({ organizationId: currentOrganizationId(), name, hoursStart, hoursEnd, weekdays, gapMinutes, maxAttempts, retryAfterMinutes, createdBy })
+    .values({ organizationId: currentOrganizationId(), name, hoursStart, hoursEnd, weekdays, gapMinutes, maxAttempts, retryAfterMinutes, voiceId, createdBy })
     .returning();
   const imported = await importLeads(campaign.id, input.leads ?? "");
   return { campaign, imported };

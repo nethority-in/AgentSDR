@@ -32,6 +32,7 @@ export async function POST(request: NextRequest) {
       gapMinutes: typeof body.gapMinutes === "number" ? body.gapMinutes : undefined,
       maxAttempts: typeof body.maxAttempts === "number" ? body.maxAttempts : undefined,
       retryAfterMinutes: typeof body.retryAfterMinutes === "number" ? body.retryAfterMinutes : undefined,
+      voiceId: typeof body.voiceId === "string" ? body.voiceId : null,
     };
     return await runInOrganization(ctx.organizationId, async () => Response.json(await createPhoneCampaign(input, ctx.userId), { status: 201 }));
   } catch (error) {

@@ -9,7 +9,6 @@ import { Callout, Field } from "@/components/settings/SettingsKit";
 import TelephonyProviderGuide from "./TelephonyProviderGuide";
 
 type NumberOption = { id: string; number: string; label: string; provider: string };
-type VoiceOption = { id: string; name: string; gender: string; accent: string; description: string };
 type Loaded = {
   connected: boolean;
   settings: {
@@ -25,7 +24,6 @@ type Loaded = {
     callbackHoursEnd: string;
     callbackWeekdays: number[];
   } | null;
-  voices: VoiceOption[];
   numbers: NumberOption[];
   numbersError: string | null;
 };
@@ -44,7 +42,6 @@ export default function PhoneCallingSettings() {
   const [agentName, setAgentName] = useState("");
   const [openingLine, setOpeningLine] = useState("");
   const [instructions, setInstructions] = useState("");
-  const [voiceId, setVoiceId] = useState("");
   const [transferNumber, setTransferNumber] = useState("");
   const [cbDelay, setCbDelay] = useState("15");
   const [cbTries, setCbTries] = useState("2");
@@ -63,7 +60,6 @@ export default function PhoneCallingSettings() {
       setAgentName(data.settings?.agentName ?? "");
       setOpeningLine(data.settings?.openingLine ?? "");
       setInstructions(data.settings?.instructions ?? "");
-      setVoiceId(data.settings?.voiceId ?? "");
       setTransferNumber(data.settings?.transferNumber ?? "");
       setCbDelay(String(data.settings?.callbackDelayMinutes ?? 15));
       setCbTries(String(data.settings?.callbackMaxAttempts ?? 2));
@@ -89,7 +85,7 @@ export default function PhoneCallingSettings() {
       const response = await fetch("/api/phone-calls/settings", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ phoneNumberId: phoneNumberId || null, agentName, openingLine, instructions, voiceId: voiceId || null,
+        body: JSON.stringify({ phoneNumberId: phoneNumberId || null, agentName, openingLine, instructions,
           transferNumber,
           callbackDelayMinutes: Number(cbDelay),
           callbackMaxAttempts: Number(cbTries),
@@ -176,29 +172,6 @@ export default function PhoneCallingSettings() {
             <Input.Input id="opening-line" value={openingLine} onChange={(event) => setOpeningLine(event.target.value)} maxLength={300} />
           </Input.Wrapper>
         </Input.Root>
-      </Field>
-
-      <Field
-        label="Voice"
-        htmlFor="phone-voice"
-        optional
-        description={loaded.voices.length ? "The voice the AI speaks with, from your ElevenLabs account. Pick a female or male voice to match the agent's name." : "No voices found in your ElevenLabs account yet. Add one in ElevenLabs → Voices, then reload."}
-      >
-        <select
-          id="phone-voice"
-          value={voiceId}
-          onChange={(event) => setVoiceId(event.target.value)}
-          className="h-9 w-full rounded-lg border border-stroke-soft-200 bg-bg-white-0 px-2 text-paragraph-sm text-text-strong-950"
-        >
-          <option value="">Default voice</option>
-          {loaded.voices.map((voice) => (
-            <option key={voice.id} value={voice.id}>
-              {voice.name}
-              {voice.gender ? ` · ${voice.gender}` : ""}
-              {voice.accent ? ` · ${voice.accent}` : ""}
-            </option>
-          ))}
-        </select>
       </Field>
 
       <Field

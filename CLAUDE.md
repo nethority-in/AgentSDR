@@ -1222,7 +1222,10 @@ production only, `PAUSE_PHONE_CAMPAIGNS`): pasted numbers, calling hours, a gap,
 tries and a retry wait; one call at a time per organization, a number claimed
 (`calling`, attempts + 1) before it is dialed, settled by `outcomeAfterCall`
 (`campaignRules.ts`, pure). **Hand-off and follow-ups**: the phone prompt carries the
-"always include" Knowledge documents; Settings → Phone calls picks the voice and a
+"always include" Knowledge documents; each campaign picks its own voice when it is created (`phone_call_campaigns.voice_id`,
+`scripts/add-phone-call-campaign-voice.ts`, `VoicePicker.tsx` with Play / Pause from ElevenLabs'
+sample `preview_url`; null = the default; an old Settings voice still applies to calls outside a campaign
+that has none); Settings → Phone calls picks a
 sales-team number (`transfer_to_number` tool on the agent, asked only after a clear
 yes). A hand-off that fails (`phone_calls.transfer_status`, read from the
 conversation's tool results) tells the person the team is busy and queues a

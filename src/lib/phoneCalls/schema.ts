@@ -103,6 +103,8 @@ export const phoneCallCampaigns = pgTable(
     maxAttempts: integer("max_attempts").notNull().default(2),
     /** Minutes before an unanswered number is tried again. */
     retryAfterMinutes: integer("retry_after_minutes").notNull().default(180),
+    /** The ElevenLabs voice this campaign's calls speak with; null = the default voice. */
+    voiceId: text("voice_id"),
     createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
