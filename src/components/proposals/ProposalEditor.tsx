@@ -99,6 +99,14 @@ export default function ProposalEditor({ company, organizationName, initial, sta
     setDirty(false);
     if (tab) tab.location.href = `/proposal-preview/${company.id}`;
   };
+  const [linkCopied, setLinkCopied] = useState(false);
+  const copyPreviewLink = async () => {
+    if (dirty && !(await send({ content, sender }, "Saved"))) return;
+    setDirty(false);
+    await navigator.clipboard?.writeText(`${window.location.origin}/for/${slug}?preview=1`);
+    setLinkCopied(true);
+    window.setTimeout(() => setLinkCopied(false), 2000);
+  };
   const save = async () => { if (await send({ content, sender }, "Saved")) setDirty(false); };
   const publish = async () => {
     if (dirty && !(await send({ content, sender }, "Saved"))) return;
@@ -130,6 +138,7 @@ export default function ProposalEditor({ company, organizationName, initial, sta
             <>
               {status === "draft" && <Button.Root variant="neutral" mode="stroke" size="small" disabled={busy} onClick={() => void draftFromWebsite()}><Button.Icon as={RiSparklingLine} />{busy ? "Working…" : "Draft from their website"}</Button.Root>}
               <Button.Root variant="neutral" mode="stroke" size="small" disabled={busy} onClick={() => void openPreview()}><Button.Icon as={RiEyeLine} />Preview</Button.Root>
+              {status === "draft" && <Button.Root variant="neutral" mode="stroke" size="small" disabled={busy} onClick={() => void copyPreviewLink()}>{linkCopied ? "Link copied" : "Copy preview link"}</Button.Root>}
               <Button.Root variant="neutral" mode="stroke" size="small" disabled={busy || !dirty} onClick={() => void save()}>Save</Button.Root>
               {status === "published"
                 ? <Button.Root variant="neutral" mode="stroke" size="small" disabled={busy} onClick={() => void send({ status: "draft" }, "Unpublished: the link no longer opens")}>Unpublish</Button.Root>

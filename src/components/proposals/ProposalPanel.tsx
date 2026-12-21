@@ -65,7 +65,7 @@ export default function ProposalPanel({ companyId, proposal }: { companyId: stri
     }
   }
 
-  const link = proposal ? `${typeof window === "undefined" ? "" : window.location.origin}/for/${proposal.slug}` : "";
+  const link = proposal ? `${typeof window === "undefined" ? "" : window.location.origin}/for/${proposal.slug}${proposal.status === "published" ? "" : "?preview=1"}` : "";
 
   return (
     <Frame className="mt-6">
@@ -98,7 +98,7 @@ export default function ProposalPanel({ companyId, proposal }: { companyId: stri
               </p>
             </div>
             {proposal.status === "published" && (
-              <Button.Root variant="neutral" mode="stroke" size="small" onClick={() => { void navigator.clipboard?.writeText(link); setCopied(true); window.setTimeout(() => setCopied(false), 2000); }}>{copied ? "Link copied" : "Copy link"}</Button.Root>
+              <Button.Root variant="neutral" mode="stroke" size="small" onClick={() => { void navigator.clipboard?.writeText(link); setCopied(true); window.setTimeout(() => setCopied(false), 2000); }}>{copied ? "Link copied" : proposal.status === "published" ? "Copy link" : "Copy preview link"}</Button.Root>
             )}
           </div>
         )}

@@ -117,7 +117,7 @@ and its proposal. The Leads page's Companies tab is unchanged.
 **Proposals** (`company_proposals`, `scripts/add-company-proposals.ts`,
 `src/lib/proposals/`): one private page per company, public at `/for/<slug>` (public
 in `proxy.ts`; the 24-character slug is the credential and finds the organization
-like a booking code; only published ones open; `noindex`). `contract.ts` is the shape,
+like a booking code; only published ones open, except `?preview=1`, which also opens a draft as a preview — no view counted, Accept off, a "Preview" badge — so a rep can share the draft link: "Copy preview link"; `noindex`). `contract.ts` is the shape,
 the starting template and the publish check: the template is full of `[[placeholders]]`
 and a proposal cannot be published until none is left, and needs a sender email. Publishing
 writes `proposal_link` into `companies.raw`, so `{{proposal_link}}` works in email,

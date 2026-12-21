@@ -147,15 +147,16 @@ export type PublicProposal = {
 /**
  * What /for/<slug> shows. Deliberately not scoped to start with: the slug is
  * what finds the organization (like a booking code or a webhook token), and
- * everything after runs inside it. Only published proposals open.
- * `countView` is false for the owner's preview.
+ * everything after runs inside it. Only published proposals open, except with
+ * `countView` false (`?preview=1`): then a draft opens too, as a preview (nothing on
+ * it is sent, no view counted), so a rep can share the draft link before publishing.
  */
 export async function loadPublicProposal(rawSlug: unknown, countView: boolean): Promise<PublicProposal | null> {
   if (!isProposalSlug(rawSlug)) return null;
   const [found] = await db
-    .select({ organizationId: companyProposals.organizationId, id: companyProposals.id })
+    .select({ organizationId: companyProposals.organizationId, id: companyProposals.id, status: companyProposals.status })
     .from(companyProposals)
-    .where(and(eq(companyProposals.slug, rawSlug), eq(companyProposals.status, "published")))
+    .where(countView ? and(eq(companyProposals.slug, rawSlug), eq(companyProposals.status, "published")) : eq(companyProposals.slug, rawSlug))
     .limit(1);
   if (!found) return null;
   return runInOrganization(found.organizationId, async () => {
@@ -187,6 +188,7 @@ export async function loadPublicProposal(rawSlug: unknown, countView: boolean): 
       companyDomain: row.company.domain,
       organizationName: org?.name ?? "",
       acceptedName: row.proposal.acceptedName,
+      preview: found.status !== "published",
     };
   });
 }
